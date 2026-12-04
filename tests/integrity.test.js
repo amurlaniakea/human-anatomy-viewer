@@ -21,8 +21,11 @@ describe("Human Anatomy Viewer repository integrity", () => {
     assert.equal(fs.existsSync(workflowPath), true);
 
     const licenseText = fs.readFileSync(licensePath, "utf8");
-    assert.match(licenseText, /SPDX-License-Identifier:\s*AGPL-3\.0-or-later/);
-    assert.match(licenseText, /Pedro Sordo Martínez/);
+    // LICENSE must be the official FSF verbatim text (661 lines, no custom headers)
+    assert.match(licenseText, /GNU AFFERO GENERAL PUBLIC LICENSE/);
+    assert.match(licenseText, /Version 3/);
+    assert.match(licenseText, /Free Software Foundation/);
+    // The SPDX identifier belongs in source files, not in the LICENSE file itself
   });
 
   it("includes ES, EN, and FR sections in README and index.html", () => {

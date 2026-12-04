@@ -71,3 +71,15 @@ Visionneuse éducative et clinique d'anatomie humaine en **2D Multi-Canvas** (*z
 - *Federative International Programme on Anatomical Terminology (FIPAT)*. *Terminologia Anatomica (TA)*. [https://fipat.riebel.org/](https://fipat.riebel.org/)
 - *Standring, S. (Éd.)*. *Gray's Anatomy: The Anatomical Basis of Clinical Practice*. Elsevier. DOI : `10.1016/C2017-0-02321-2`
 - *Moore, K. L., Dalley, A. F., & Agur, A. M. R.* *Clinically Oriented Anatomy*. Wolters Kluwer. DOI : `10.1097/00004724-199911000-00039`
+
+## 📧 Contacto
+
+- **Autor**: Pedro Sordo Martínez
+- **e-mail**: amurlaniakea@gmail.com
+- **Hugging Face**: [MagoPredator](https://huggingface.co/MagoPredator)
+
+## Licencia
+
+AGPL-3.0-or-later. Texto completo en `LICENSE`.
+
+© 2026 Pedro Sordo Martínez
