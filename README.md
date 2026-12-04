@@ -3,20 +3,26 @@
 
 # Human Anatomy Viewer (`human-anatomy-viewer`)
 
+**Live Demo (GitHub Pages):** [https://amurlaniakea.github.io/human-anatomy-viewer/](https://amurlaniakea.github.io/human-anatomy-viewer/)  
+**Repository:** [https://github.com/amurlaniakea/human-anatomy-viewer](https://github.com/amurlaniakea/human-anatomy-viewer)
+
 **ES** · **EN** · **FR**
 
 > *«Tecnósfera al servicio de la Biósfera.» — «La Paz Es El Camino.»*  
-> **MagoPredator + SPAIN** · Pedro Sordo Martínez (`amurlaniakea@gmail.com`) · Licencia **AGPL-3.0-or-later**
+> **MagoPredator + SPAIN** · Pedro Sordo Martínez (`amurlaniakea@gmail.com`) · License **AGPL-3.0-or-later**
 
 ---
 
 ## Español (ES)
 
-Visor educativo y clínico de anatomía humana en **2D Multi-Canvas** (*zero-dependencies*, HTML5/CSS3/Vanilla JS) pensado para docencia universitaria, medicina y enfermería.
+Visor educativo y clínico de anatomía humana en **2D Multi-Canvas** (*zero-dependencies*, HTML5/CSS3/Vanilla JS) diseñado para docencia universitaria, medicina y enfermería.
+
+### Demo en vivo
+- **Aplicación desplegada:** [https://amurlaniakea.github.io/human-anatomy-viewer/](https://amurlaniakea.github.io/human-anatomy-viewer/)
 
 ### Arquitectura técnica clave
 - **7 capas anatómicas superpuestas** en `<canvas>` independientes (epidermis/dermis y dermatomas, muscular superficial, muscular profundo, cardiovascular, sistema nervioso, endocrino/órganos viscerales y sistema óseo) con control de visibilidad, opacidad y modo *Solo*.
-- **Color Picking en buffer oculto** (`#000001`–`#000024`) para identificación instantánea de 36 estructuras con nomenclatura *Terminologia Anatomica* (TA), perlas clínicas/enfermería, modo disección con enfoque suave y quiz práctico.
+- **Color Picking en buffer oculto** (`#000001`–`#000024`) para identificación instantánea de 36 estructuras con nomenclatura *Terminologia Anatomica* (TA), perlas clínicas y de enfermería, modo disección con enfoque suave y quiz práctico.
 - **Trilingüe (ES / EN / FR)** con modo oscuro por defecto y modo claro (`data-theme`).
 
 ### Referencias científicas y nomenclatura
@@ -25,14 +31,17 @@ Visor educativo y clínico de anatomía humana en **2D Multi-Canvas** (*zero-dep
 - *Moore, K. L., Dalley, A. F., & Agur, A. M. R.* *Clinically Oriented Anatomy*. Wolters Kluwer. DOI: `10.1097/00004724-199911000-00039`
 
 ### Pruebas y despliegue
-- Tests nativos en Node.js 22+: `node --test tests/*.test.js`
+- Tests nativos en Node.js: `node --test tests/*.test.js`
 - Despliegue estático en GitHub Pages mediante `.github/workflows/pages.yml`.
 
 ---
 
 ## English (EN)
 
-Educational and clinical **2D Multi-Canvas** human anatomy viewer (*zero-dependencies*, HTML5/CSS3/Vanilla JS) for university teaching, medicine, and nursing.
+Educational and clinical **2D Multi-Canvas** human anatomy viewer (*zero-dependencies*, HTML5/CSS3/Vanilla JS) built for university teaching, medicine, and nursing.
+
+### Live Demo
+- **Deployed app:** [https://amurlaniakea.github.io/human-anatomy-viewer/](https://amurlaniakea.github.io/human-anatomy-viewer/)
 
 ### Key technical architecture
 - **7 stacked anatomical `<canvas>` layers** (integumentary/dermatomes, superficial muscular, deep muscular, cardiovascular, nervous, endocrine/visceral organs, and skeletal) with visibility, opacity, and *Solo* controls.
@@ -49,6 +58,9 @@ Educational and clinical **2D Multi-Canvas** human anatomy viewer (*zero-depende
 ## Français (FR)
 
 Visionneuse éducative et clinique d'anatomie humaine en **2D Multi-Canvas** (*zero-dependencies*, HTML5/CSS3/Vanilla JS) conçue pour l'enseignement universitaire, la médecine et les soins infirmiers.
+
+### Démo en direct
+- **Application déployée :** [https://amurlaniakea.github.io/human-anatomy-viewer/](https://amurlaniakea.github.io/human-anatomy-viewer/)
 
 ### Architecture technique clé
 - **7 couches anatomiques superposées** sur `<canvas>` distincts (tégument/dermatomes, musculaire superficiel, musculaire profond, cardiovasculaire, système nerveux, endocrinien/viscères et squelette) avec gestion d'opacité, visibilité et mode *Solo*.
