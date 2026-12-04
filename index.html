@@ -1,19 +1,4320 @@
-<!doctype html>
-<html>
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
-		<title>My static Space</title>
-		<link rel="stylesheet" href="style.css" />
-	</head>
-	<body>
-		<div class="card">
-			<h1>Welcome to your static Space!</h1>
-			<p>You can modify this app directly by editing <i>index.html</i> in the Files and versions tab.</p>
-			<p>
-				Also don't forget to check the
-				<a href="https://huggingface.co/docs/hub/spaces" target="_blank">Spaces documentation</a>.
-			</p>
-		</div>
-	</body>
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Autor: Pedro Sordo Martínez (amurlaniakea@gmail.com) | https://github.com/amurlaniakea/human-anatomy-viewer -->
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlas Clínico de Anatomía 2D Multi-Canvas · Pedro Sordo Martínez</title>
+  <style>
+    /* =========================================================================
+       1. TEMA CLÍNICO DE ALTA FIDELIDAD (OSCURO POR DEFECTO + CLARO)
+       ========================================================================= */
+    :root,
+    [data-theme="dark"] {
+      --bg-app: #070b12;
+      --bg-panel: #0d1422;
+      --bg-panel-elevated: #131d31;
+      --bg-panel-hover: #192640;
+      --bg-canvas: #060a11;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(56, 189, 248, 0.36);
+      --text-primary: #e6edf7;
+      --text-secondary: #9fb0c9;
+      --text-muted: #677a96;
+      --accent-cyan: #38bdf8;
+      --accent-teal: #2dd4bf;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+      --accent-violet: #a78bfa;
+      --accent-green: #22c55e;
+      --accent-red: #ef4444;
+      --shadow-card: 0 14px 34px rgba(0, 0, 0, 0.58);
+      --badge-bg: rgba(56, 189, 248, 0.12);
+    }
+
+    [data-theme="light"] {
+      --bg-app: #eef3f9;
+      --bg-panel: #ffffff;
+      --bg-panel-elevated: #f3f7fc;
+      --bg-panel-hover: #e7eef8;
+      --bg-canvas: #e6edf6;
+      --border-subtle: rgba(15, 23, 42, 0.14);
+      --border-strong: rgba(2, 132, 199, 0.42);
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --accent-cyan: #0284c7;
+      --accent-teal: #0d9488;
+      --accent-amber: #d97706;
+      --accent-rose: #e11d48;
+      --accent-violet: #6d28d9;
+      --accent-green: #15803d;
+      --accent-red: #dc2626;
+      --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --badge-bg: rgba(2, 132, 199, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.44;
+      overflow-x: hidden;
+      transition: background-color 0.22s ease, color 0.22s ease;
+    }
+
+    /* =========================================================================
+       2. ESTRUCTURA PRINCIPAL: HEADER + WORKSPACE + FOOTER
+       ========================================================================= */
+    .app-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header.top-bar {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.6rem 0.95rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      z-index: 30;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-size: 0.94rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-teal);
+      box-shadow: 0 0 12px var(--accent-teal);
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .toolbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.42rem;
+    }
+
+    .btn-control {
+      background: var(--bg-panel-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 0.35rem 0.62rem;
+      font-size: 0.73rem;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.1s ease;
+    }
+
+    .btn-control:hover {
+      border-color: var(--accent-cyan);
+      background: var(--bg-panel-hover);
+    }
+
+    .btn-control:active {
+      transform: scale(0.98);
+    }
+
+    .btn-control.active {
+      background: var(--badge-bg);
+      border-color: var(--accent-teal);
+      color: var(--accent-teal);
+      font-weight: 700;
+    }
+
+    .lang-group {
+      display: inline-flex;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--bg-panel-elevated);
+    }
+
+    .lang-btn {
+      background: transparent;
+      color: var(--text-secondary);
+      border: none;
+      padding: 0.34rem 0.56rem;
+      font-size: 0.73rem;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .lang-btn.active {
+      background: var(--accent-cyan);
+      color: #050d16;
+    }
+
+    /* =========================================================================
+       3. WORKSPACE DE 3 COLUMNAS ADAPTATIVAS
+       ========================================================================= */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 305px minmax(0, 1fr) 390px;
+      gap: 0.7rem;
+      padding: 0.7rem;
+      min-height: 640px;
+    }
+
+    @media (max-width: 1220px) {
+      .workspace {
+        grid-template-columns: 280px minmax(0, 1fr);
+      }
+      .inspector-panel {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .workspace {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      max-height: 82vh;
+    }
+
+    @media (max-width: 1220px) {
+      .panel {
+        max-height: none;
+      }
+    }
+
+    .panel-header {
+      padding: 0.62rem 0.85rem;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: var(--bg-panel-elevated);
+    }
+
+    .panel-title {
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent-cyan);
+    }
+
+    .panel-body {
+      padding: 0.7rem 0.85rem;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    /* =========================================================================
+       4. PANEL IZQUIERDO: BÚSQUEDA, FILTRO DE SISTEMA Y 7 CAPAS
+       ========================================================================= */
+    .search-input {
+      width: 100%;
+      background: var(--bg-panel-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 0.42rem 0.62rem;
+      font-family: inherit;
+      font-size: 0.74rem;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .search-results {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      max-height: 155px;
+      overflow-y: auto;
+    }
+
+    .search-hit-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--bg-panel-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 0.36rem 0.52rem;
+      font-family: inherit;
+      font-size: 0.71rem;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .search-hit-btn:hover,
+    .search-hit-btn.selected {
+      border-color: var(--accent-teal);
+      background: var(--badge-bg);
+    }
+
+    .layer-item {
+      background: var(--bg-panel-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 0.48rem 0.6rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.32rem;
+    }
+
+    .layer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+    }
+
+    .layer-toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 0.42rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .layer-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .layer-opacity-val {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      min-width: 34px;
+      text-align: right;
+    }
+
+    .layer-actions-mini {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .mini-pill-btn {
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      border-radius: 5px;
+      padding: 0.08rem 0.32rem;
+      font-size: 0.64rem;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .mini-pill-btn:hover {
+      color: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+    }
+
+    input[type="range"].layer-slider {
+      width: 100%;
+      accent-color: var(--accent-teal);
+      cursor: pointer;
+      height: 5px;
+      border-radius: 999px;
+    }
+
+    /* =========================================================================
+       5. ESCENARIO CENTRAL: MULTI-CANVAS + GEODÉSICAS + PINS + TELEMETRÍA
+       ========================================================================= */
+    .viewport-panel {
+      position: relative;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 560px;
+      height: 82vh;
+      box-shadow: var(--shadow-card);
+      user-select: none;
+      touch-action: none;
+    }
+
+    .canvas-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    #canvas-interaction {
+      pointer-events: auto;
+      cursor: grab;
+    }
+
+    #canvas-interaction.grabbing {
+      cursor: grabbing;
+    }
+
+    #canvas-picking {
+      display: none;
+    }
+
+    .pins-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 14;
+    }
+
+    .pins-overlay.hidden-pins {
+      display: none;
+    }
+
+    .pin-marker {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      background: var(--bg-panel);
+      color: var(--accent-amber);
+      border: 1.5px solid var(--accent-amber);
+      border-radius: 999px;
+      padding: 0.12rem 0.42rem;
+      font-size: 0.66rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.32);
+      transition: transform 0.14s ease, background-color 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .pin-marker:hover {
+      transform: translate(-50%, -50%) scale(1.15);
+      background: var(--accent-amber);
+      color: #070d16;
+    }
+
+    .hud-top-left {
+      position: absolute;
+      top: 0.6rem;
+      left: 0.6rem;
+      z-index: 16;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      pointer-events: none;
+    }
+
+    .hud-chip {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 0.22rem 0.5rem;
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      opacity: 0.95;
+    }
+
+    .hud-chip strong {
+      color: var(--accent-teal);
+    }
+
+    .hud-zoom-controls {
+      position: absolute;
+      top: 0.6rem;
+      right: 0.6rem;
+      z-index: 16;
+      display: flex;
+      flex-direction: column;
+      gap: 0.32rem;
+    }
+
+    .hud-bottom-bar {
+      position: absolute;
+      bottom: 0.6rem;
+      left: 0.6rem;
+      right: 0.6rem;
+      z-index: 16;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      pointer-events: none;
+    }
+
+    .hover-readout {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 0.34rem 0.62rem;
+      font-size: 0.72rem;
+      color: var(--text-primary);
+      opacity: 0.97;
+    }
+
+    .hover-readout .hex-tag {
+      color: var(--accent-cyan);
+      font-weight: 800;
+    }
+
+    /* =========================================================================
+       6. INSPECTOR CLÍNICO & MODO QUIZ PRÁCTICO
+       ========================================================================= */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.4rem;
+      padding: 0.6rem 0.85rem 0;
+    }
+
+    .tab-btn {
+      padding: 0.42rem 0.5rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel-elevated);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.73rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--badge-bg);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    .status-banner {
+      border-radius: 8px;
+      padding: 0.48rem 0.62rem;
+      font-size: 0.72rem;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel-elevated);
+      color: var(--text-secondary);
+    }
+
+    .status-banner.dissection-active {
+      border-color: var(--accent-amber);
+      background: rgba(251, 191, 36, 0.12);
+      color: var(--text-primary);
+    }
+
+    .anatomy-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .anatomy-name {
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: var(--accent-teal);
+    }
+
+    .latin-tag {
+      font-size: 0.72rem;
+      font-style: italic;
+      color: var(--accent-violet);
+      font-weight: 600;
+    }
+
+    .anatomy-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+    }
+
+    .badge {
+      font-size: 0.66rem;
+      padding: 0.16rem 0.45rem;
+      border-radius: 6px;
+      background: var(--badge-bg);
+      color: var(--accent-cyan);
+      border: 1px solid var(--border-subtle);
+      font-weight: 700;
+    }
+
+    .field-block {
+      background: var(--bg-panel-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 0.46rem 0.6rem;
+    }
+
+    .field-block.clinical-pearl {
+      border-left: 3px solid var(--accent-amber);
+    }
+
+    .field-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 0.16rem;
+      font-weight: 800;
+    }
+
+    .field-value {
+      font-size: 0.74rem;
+      color: var(--text-primary);
+    }
+
+    .quiz-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.35rem;
+    }
+
+    .quiz-stat-box {
+      background: var(--bg-panel-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 0.35rem 0.45rem;
+      text-align: center;
+      font-size: 0.69rem;
+    }
+
+    .quiz-stat-box strong {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--accent-teal);
+    }
+
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 0.36rem;
+    }
+
+    .quiz-option-btn {
+      text-align: left;
+      background: var(--bg-panel-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 0.45rem 0.6rem;
+      font-family: inherit;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+
+    .quiz-option-btn:hover {
+      border-color: var(--accent-cyan);
+    }
+
+    .quiz-option-btn.correct {
+      border-color: var(--accent-green);
+      background: rgba(34, 197, 94, 0.18);
+      font-weight: 700;
+    }
+
+    .quiz-option-btn.wrong {
+      border-color: var(--accent-red);
+      background: rgba(239, 68, 68, 0.18);
+    }
+
+    /* =========================================================================
+       7. PIE DE PÁGINA OBLIGATORIO
+       ========================================================================= */
+    footer.site-footer {
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border-subtle);
+      padding: 0.78rem 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      font-size: 0.73rem;
+    }
+
+    .motto-line {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    .signature-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+      color: var(--text-secondary);
+    }
+
+    .sig-magopredator {
+      color: var(--accent-green);
+      font-weight: 800;
+    }
+
+    .sig-spain {
+      color: var(--accent-red);
+      font-weight: 800;
+    }
+
+    .repo-link {
+      color: var(--accent-cyan);
+      text-decoration: none;
+      font-weight: 700;
+      border-bottom: 1px dashed var(--accent-cyan);
+    }
+
+    .repo-link:hover {
+      color: var(--accent-teal);
+      border-bottom-style: solid;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- CABECERA TRILINGÜE -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-title">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span id="i18n-app-title">Atlas Clínico de Anatomía 2D Multi-Canvas</span>
+        </div>
+        <span class="brand-sub" id="i18n-app-subtitle">
+          36 Estructuras · Terminologia Anatomica · Zero-Deps · AGPL-3.0-or-later
+        </span>
+      </div>
+
+      <div class="toolbar-controls">
+        <div class="lang-group" role="group" aria-label="Language selector">
+          <button type="button" class="lang-btn active" data-lang="es">ES</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="fr">FR</button>
+        </div>
+
+        <button type="button" id="btn-theme-toggle" class="btn-control">
+          <span id="i18n-theme-btn">Modo Claro</span>
+        </button>
+
+        <button type="button" id="btn-dissection-toolbar" class="btn-control">
+          <span id="i18n-dissection-btn">Disección: OFF</span>
+        </button>
+
+        <button type="button" id="btn-toggle-pins" class="btn-control active">
+          <span id="i18n-pins-btn">Pins: ON</span>
+        </button>
+
+        <button type="button" id="btn-quiz-toolbar" class="btn-control">
+          <span id="i18n-quiz-btn">Quiz: OFF</span>
+        </button>
+
+        <button type="button" id="btn-reset-view" class="btn-control">
+          <span id="i18n-reset-view">Reiniciar Vista</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- CUERPO DE 3 COLUMNAS -->
+    <main class="workspace">
+      <!-- PANEL IZQUIERDO: BÚSQUEDA + 7 CAPAS -->
+      <aside class="panel" aria-label="Layers and Search">
+        <div class="panel-header">
+          <span class="panel-title" id="i18n-layers-title">Capas y Búsqueda (7)</span>
+          <span class="badge" id="structure-count-badge">36 OBJ</span>
+        </div>
+        <div class="panel-body">
+          <input
+            type="search"
+            id="anatomy-search"
+            class="search-input"
+            placeholder="Buscar estructura, TA o clínica..."
+            aria-label="Search anatomical structure"
+          />
+          <div id="search-guide-bar" class="status-banner" style="font-size:0.68rem;"></div>
+          <div id="search-results" class="search-results"></div>
+
+          <div id="layers-list"></div>
+
+          <div style="display:flex;gap:0.38rem;">
+            <button type="button" id="btn-all-layers" class="btn-control" style="flex:1;justify-content:center;">
+              <span id="i18n-show-all">Mostrar Todas</span>
+            </button>
+            <button type="button" id="btn-clear-dissection" class="btn-control" style="flex:1;justify-content:center;">
+              <span id="i18n-clear-dissection">Salir Disección</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ESCENARIO CENTRAL: MULTI-CANVAS -->
+      <section class="viewport-panel" id="viewport-container" aria-label="2D Multi-Canvas Anatomy Viewport">
+        <div class="hud-top-left">
+          <div class="hud-chip">
+            <span id="i18n-zoom-label">ZOOM</span>: <strong id="hud-zoom-val">100%</strong>
+          </div>
+          <div class="hud-chip">
+            <span id="i18n-coord-label">XY</span>: <strong id="hud-coord-val">0, 0</strong>
+          </div>
+          <div class="hud-chip">
+            <span id="i18n-mode-label">MODO</span>: <strong id="hud-mode-val">EXPLORACIÓN</strong>
+          </div>
+          <div class="hud-chip">
+            <span id="i18n-anchor-label">ANCLA</span>: <strong id="hud-anchor-val">0, 0</strong>
+          </div>
+        </div>
+
+        <div class="hud-zoom-controls">
+          <button type="button" id="btn-zoom-in" class="btn-control" title="Zoom +">+</button>
+          <button type="button" id="btn-zoom-out" class="btn-control" title="Zoom -">-</button>
+          <button type="button" id="btn-center-target" class="btn-control" title="Center / Fit Selected">⌖</button>
+          <button type="button" id="btn-hud-reset" class="btn-control" title="Reset 1:1">1:1</button>
+        </div>
+
+        <!-- 7 Capas Anatómicas + Grid Geodésico + Capa de Interacción -->
+        <canvas id="canvas-grid" class="canvas-layer"></canvas>
+        <canvas id="layer-bone" class="canvas-layer"></canvas>
+        <canvas id="layer-endocrine" class="canvas-layer"></canvas>
+        <canvas id="layer-nervous" class="canvas-layer"></canvas>
+        <canvas id="layer-cardiovascular" class="canvas-layer"></canvas>
+        <canvas id="layer-deep-muscle" class="canvas-layer"></canvas>
+        <canvas id="layer-superficial-muscle" class="canvas-layer"></canvas>
+        <canvas id="layer-integumentary" class="canvas-layer"></canvas>
+        <canvas id="canvas-interaction" class="canvas-layer"></canvas>
+
+        <!-- Buffer Oculto de Color Picking (#000001 a #000024) -->
+        <canvas id="canvas-picking"></canvas>
+
+        <!-- Marcadores Flotantes (Pins) -->
+        <div id="pins-overlay" class="pins-overlay"></div>
+
+        <div class="hud-bottom-bar">
+          <div class="hover-readout" id="hover-readout">
+            <span id="i18n-hover-prompt">Cursor sobre estructura · Doble clic / clic derecho = Disección · Flechas = Pan</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- INSPECTOR CLÍNICO Y QUIZ PRÁCTICO -->
+      <aside class="panel inspector-panel" aria-label="Clinical Dossier and Practical Quiz">
+        <div class="panel-header">
+          <span class="panel-title" id="i18n-inspector-title">Dossier Clínico & Quiz</span>
+          <span class="badge" id="quiz-score-badge">0 / 0</span>
+        </div>
+
+        <div class="mode-tabs">
+          <button type="button" id="tab-inspector" class="tab-btn active">
+            <span id="i18n-tab-inspector">Dossier / Disección</span>
+          </button>
+          <button type="button" id="tab-quiz" class="tab-btn">
+            <span id="i18n-tab-quiz">Quiz Práctico</span>
+          </button>
+        </div>
+
+        <div class="panel-body" id="inspector-body"></div>
+      </aside>
+    </main>
+
+    <!-- PIE DE PÁGINA -->
+    <footer class="site-footer">
+      <div class="motto-line">
+        «Tecnósfera al servicio de la Biósfera.» — «La Paz Es El Camino.»
+      </div>
+      <div class="signature-line">
+        <span class="sig-magopredator">MagoPredator</span>
+        <span>+</span>
+        <span class="sig-spain">SPAIN</span>
+        <span>·</span>
+        <span>Pedro Sordo Martínez (amurlaniakea)</span>
+        <span>·</span>
+        <a
+          class="repo-link"
+          href="https://github.com/amurlaniakea/human-anatomy-viewer"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          github.com/amurlaniakea/human-anatomy-viewer
+        </a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * ATLAS CLÍNICO DE ANATOMÍA HUMANA 2D MULTI-CANVAS (ZERO-DEPENDENCIES)
+     * Autor: Pedro Sordo Martínez <amurlaniakea@gmail.com>
+     * Licencia: AGPL-3.0-or-later
+     *
+     * Contiene 36 estructuras anatómicas (#000001 a #000024) distribuidas en las
+     * 7 capas, con nomenclatura Terminologia Anatomica (TA), fichas clínicas
+     * en ES/EN/FR, perlas médicas y de enfermería, modo disección y quiz.
+     * =========================================================================
+     */
+    (() => {
+      "use strict";
+
+      const LAYERS_CONFIG = [
+        {
+          id: "integumentary",
+          canvasId: "layer-integumentary",
+          color: "#e2b08e",
+          defaultOpacity: 0.25,
+          defaultVisible: true,
+          label: {
+            es: "1. Epidermis / Dermis (Dermatomas)",
+            en: "1. Epidermis / Dermis (Dermatomes)",
+            fr: "1. Épiderme / Derme (Dermatomes)"
+          }
+        },
+        {
+          id: "superficial-muscle",
+          canvasId: "layer-superficial-muscle",
+          color: "#ef4444",
+          defaultOpacity: 0.72,
+          defaultVisible: true,
+          label: {
+            es: "2. Muscular Superficial",
+            en: "2. Superficial Muscular",
+            fr: "2. Musculaire Superficiel"
+          }
+        },
+        {
+          id: "deep-muscle",
+          canvasId: "layer-deep-muscle",
+          color: "#991b1b",
+          defaultOpacity: 0.80,
+          defaultVisible: true,
+          label: {
+            es: "3. Muscular Profundo",
+            en: "3. Deep Muscular",
+            fr: "3. Musculaire Profond"
+          }
+        },
+        {
+          id: "cardiovascular",
+          canvasId: "layer-cardiovascular",
+          color: "#f43f5e",
+          defaultOpacity: 0.92,
+          defaultVisible: true,
+          label: {
+            es: "4. Cardiovascular (Art. y Venas)",
+            en: "4. Cardiovascular (Art. & Veins)",
+            fr: "4. Cardiovasculaire (Art. & Veines)"
+          }
+        },
+        {
+          id: "nervous",
+          canvasId: "layer-nervous",
+          color: "#facc15",
+          defaultOpacity: 0.90,
+          defaultVisible: true,
+          label: {
+            es: "5. Sistema Nervioso (SNC / Plexos)",
+            en: "5. Nervous System (CNS / Plexuses)",
+            fr: "5. Système Nerveux (SNC / Plexus)"
+          }
+        },
+        {
+          id: "endocrine",
+          canvasId: "layer-endocrine",
+          color: "#14b8a6",
+          defaultOpacity: 0.92,
+          defaultVisible: true,
+          label: {
+            es: "6. Endocrino y Órganos Viscerales",
+            en: "6. Endocrine & Visceral Organs",
+            fr: "6. Endocrinien et Organes Viscéraux"
+          }
+        },
+        {
+          id: "bone",
+          canvasId: "layer-bone",
+          color: "#e2e8f0",
+          defaultOpacity: 0.95,
+          defaultVisible: true,
+          label: {
+            es: "7. Sistema Óseo y Articulaciones",
+            en: "7. Skeletal System & Joints",
+            fr: "7. Système Squelettique et Articulations"
+          }
+        }
+      ];
+
+      /**
+       * 36 estructuras clínicas (#000001 a #000024) en las 7 capas.
+       * Cada entrada incluye TA en latín, región, relaciones/origen-inserción,
+       * inervación/irrigación, acción/función y perlas clínicas/enfermería.
+       */
+      const ANATOMY_STRUCTURES = [
+        // --- 7. SISTEMA ÓSEO (1..6) ---
+        {
+          id: "b_cranium_facial",
+          colorId: "#000001",
+          layer: "bone",
+          pinCode: "O1",
+          focus: { x: 0, y: -188, scale: 2.3 },
+          latin: "Cranium (Neurocranium et Viscerocranium)",
+          name: {
+            es: "Cráneo (Calvaria, Órbitas, Maxilar y Mandíbula)",
+            en: "Cranium (Calvaria, Orbits, Maxilla & Mandible)",
+            fr: "Crâne (Calvaria, Orbites, Maxillaire et Mandibule)"
+          },
+          region: { es: "Cabeza · Esqueleto Axial", en: "Head · Axial Skeleton", fr: "Tête · Squelette Axial" },
+          overview: {
+            es: "Caja ósea protectora del encéfalo y soporte estructural de cavidades orbitarias, nasales y bucal.",
+            en: "Bony vault protecting the brain and supporting orbital, nasal, and oral cavities.",
+            fr: "Boîte osseuse protégeant l'encéphale et soutenant les cavités orbitaires, nasales et buccale."
+          },
+          relations: {
+            es: "Articula con el atlas (C1) en los cóndilos occipitales y con el hueso hioides mediante musculatura suprahioidea.",
+            en: "Articulates with C1 at occipital condyles and connects to hyoid bone via suprahyoid muscles.",
+            fr: "S'articule avec C1 aux condyles occipitaux et se relie à l'os hyoïde."
+          },
+          neurovascular: {
+            es: "Irrigado por arterias carótidas externa e interna; drenado por plexos venosos y vena yugular interna.",
+            en: "Supplied by external/internal carotid arteries; drained via venous plexuses and internal jugular vein.",
+            fr: "Irrigué par les carotides externe/interne ; drainé par la veine jugulaire interne."
+          },
+          action: {
+            es: "Protección encefálica de alta rigidez, inserción masticatoria y orientación de órganos sensoriales.",
+            en: "High-rigidity encephalic protection, masticatory insertion, and sensory organ orientation.",
+            fr: "Protection encéphalique, insertion masticatrice et soutien sensoriel."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: El pterion es zona frágil sobre la arteria meníngea media; traumatismos laterales exigen vigilancia neurológica por hematoma epidural.",
+            en: "Clinical/Nursing: The pterion overlies the middle meningeal artery; lateral head trauma requires neuro checks for epidural hematoma.",
+            fr: "Clinique/Soins : Le ptérion couvre l'artère méningée moyenne ; surveiller l'hématome extradural après traumatisme temporal."
+          }
+        },
+        {
+          id: "b_spine_ribs",
+          colorId: "#000002",
+          layer: "bone",
+          pinCode: "O2",
+          focus: { x: 0, y: -62, scale: 1.95 },
+          latin: "Columna vertebralis et Cavea thoracis",
+          name: {
+            es: "Columna Vertebral (C–T–L) y Parrilla Costal",
+            en: "Vertebral Column (C–T–L) & Thoracic Rib Cage",
+            fr: "Colonne Vertébrale (C–T–L) et Cage Thoracique"
+          },
+          region: { es: "Cuello, Tórax y Dorso · Esqueleto Axial", en: "Neck, Thorax & Back · Axial Skeleton", fr: "Cou, Thorax et Dos · Squelette Axial" },
+          overview: {
+            es: "Eje osteoligamentario segmentado (7 cervicales, 12 torácicas, 5 lumbares) y 12 pares costales articulados al esternón.",
+            en: "Segmented osteoligamentous axis (7 cervical, 12 thoracic, 5 lumbar) and 12 rib pairs articulating with sternum.",
+            fr: "Axe vertébral segmenté (7C, 12T, 5L) et 12 paires de côtes unies au sternum."
+          },
+          relations: {
+            es: "Alberga la médula espinal en el conducto vertebral; las costillas protegen corazón, pulmones e hígado superior.",
+            en: "Encloses spinal cord in vertebral canal; ribs shield heart, lungs, and superior liver.",
+            fr: "Protège la moelle épinière ; les côtes abritent cœur, poumons et dôme hépatique."
+          },
+          neurovascular: {
+            es: "Arterias vertebrales, intercostales posteriores/anteriores y lumbares; plexos venosos vertebrales.",
+            en: "Vertebral, posterior/anterior intercostal, and lumbar arteries; vertebral venous plexuses.",
+            fr: "Artères vertébrales, intercostales et lombaires ; plexus veineux vertébraux."
+          },
+          action: {
+            es: "Transmisión de cargas axiales, movilidad raquídea y expansión torácica inspiratoria.",
+            en: "Axial load transfer, spinal mobility, and inspiratory thoracic expansion.",
+            fr: "Transmission des charges axiales, mobilité rachidienne et ampliation thoracique."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: El paquete vasculonervioso intercostal discurre bajo el borde inferior de cada costilla; toracocentesis o drenaje pleural se realizan por el borde superior costal.",
+            en: "Clinical/Nursing: Intercostal neurovascular bundle runs along inferior rib border; thoracentesis/chest tubes enter above the superior rib margin.",
+            fr: "Clinique/Soins : Le pédicule intercostal longe le bord inférieur de la côte ; ponction/drainage au bord supérieur de la côte sous-jacente."
+          }
+        },
+        {
+          id: "b_clavicle_scapula",
+          colorId: "#000003",
+          layer: "bone",
+          pinCode: "O3",
+          focus: { x: -45, y: -112, scale: 2.1 },
+          latin: "Cingulum pectorale (Clavicula et Scapula)",
+          name: {
+            es: "Cintura Escapular (Clavícula y Escápula)",
+            en: "Pectoral Girdle (Clavicle & Scapula)",
+            fr: "Ceinture Pectorale (Clavicule et Scapula)"
+          },
+          region: { es: "Hombro · Esqueleto Apendicular Superior", en: "Shoulder · Upper Appendicular Skeleton", fr: "Épaule · Squelette Appendiculaire Supérieur" },
+          overview: {
+            es: "Conecta el esqueleto axial con el miembro superior mediante la articulación esternoclavicular y la cavidad glenoidea.",
+            en: "Links axial skeleton to upper limb via sternoclavicular joint and glenoid cavity.",
+            fr: "Relie le squelette axial au membre supérieur via la clavicule et la cavité glénoïdale."
+          },
+          relations: {
+            es: "La clavícula es subcutánea en todo su trayecto; la escápula se desliza sobre las costillas 2.ª a 7.ª.",
+            en: "Clavicle is subcutaneous along its length; scapula glides over ribs 2–7.",
+            fr: "Clavicule sous-cutanée ; scapula glissant sur les côtes 2 à 7."
+          },
+          neurovascular: {
+            es: "Arteria supraescapular, transversa del cuello y ramas toracoacromiales; plexo braquial infraclavicular.",
+            en: "Suprascapular, transverse cervical, and thoracoacromial arteries; infraclavicular brachial plexus.",
+            fr: "Artères suprascapulaire, transverse du cou et thoraco-acromiale ; plexus brachial."
+          },
+          action: {
+            es: "Amplía el rango funcional de la articulación glenohumeral y estabiliza el hombro.",
+            en: "Expands glenohumeral range of motion and stabilizes shoulder girdle.",
+            fr: "Élargit l'amplitude gléno-humérale et stabilise l'épaule."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: La fractura clavicular suele ocurrir en el tercio medio; vigilar pulso radial y sensibilidad distal ante desplazamiento.",
+            en: "Clinical/Nursing: Clavicle fractures commonly occur at the middle third; assess radial pulse and distal sensation if displaced.",
+            fr: "Clinique/Soins : Fractures fréquentes au tiers moyen de la clavicule ; vérifier le pouls radial et la sensibilité distale."
+          }
+        },
+        {
+          id: "b_humerus_forearm",
+          colorId: "#000004",
+          layer: "bone",
+          pinCode: "O4",
+          focus: { x: -82, y: -15, scale: 1.9 },
+          latin: "Humerus, Radius et Ulna",
+          name: {
+            es: "Húmero, Radio y Ulna (Miembro Superior)",
+            en: "Humerus, Radius & Ulna (Upper Limb)",
+            fr: "Humérus, Radius et Ulna (Membre Supérieur)"
+          },
+          region: { es: "Brazo y Antebrazo", en: "Arm & Forearm", fr: "Bras et Avant-bras" },
+          overview: {
+            es: "Hueso largo del brazo (húmero) articulado en el codo con radio (lateral en posición anatómica) y ulna (medial).",
+            en: "Long bone of arm (humerus) articulating at elbow with lateral radius and medial ulna.",
+            fr: "Humérus articulé au coude avec le radius (latéral) et l'ulna (médial)."
+          },
+          relations: {
+            es: "El cuello quirúrgico humeral contacta con el nervio axilar; el surco radial aloja al nervio radial.",
+            en: "Surgical neck of humerus contacts axillary nerve; radial groove houses radial nerve.",
+            fr: "Col chirurgical en rapport avec le nerf axillaire ; sillon radial avec le nerf radial."
+          },
+          neurovascular: {
+            es: "Arterias braquial, braquial profunda, radial y ulnar; venas braquiales y superficiales del brazo.",
+            en: "Brachial, deep brachial, radial, and ulnar arteries; brachial and superficial arm veins.",
+            fr: "Artères brachiale, brachiale profonde, radiale et ulnaire ; veines du membre supérieur."
+          },
+          action: {
+            es: "Palanca principal para flexión/extensión del codo y pronosupinación radioulnar.",
+            en: "Primary lever for elbow flexion/extension and radioulnar pronation/supination.",
+            fr: "Levier de flexion/extension du coude et de pronosupination."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: Tras fractura supracondílea o del cuello humeral, valorar extensión de muñeca/dedos (nervio radial) y abducción deltoidea (nervio axilar).",
+            en: "Clinical/Nursing: After supracondylar or humeral neck fracture, test wrist/finger extension (radial nerve) and deltoid abduction (axillary nerve).",
+            fr: "Clinique/Soins : Après fracture humérale, tester l'extension du poignet (nerf radial) et l'abduction de l'épaule (nerf axillaire)."
+          }
+        },
+        {
+          id: "b_pelvis_sacrum",
+          colorId: "#000005",
+          layer: "bone",
+          pinCode: "O5",
+          focus: { x: 0, y: 86, scale: 2.0 },
+          latin: "Cingulum pelvicum (Os coxae et Os sacrum)",
+          name: {
+            es: "Cintura Pélvica (Coxales, Sacro y Sínfisis Púbica)",
+            en: "Pelvic Girdle (Hip Bones, Sacrum & Pubic Symphysis)",
+            fr: "Ceinture Pelvienne (Os Coxaux, Sacrum et Symphyse)"
+          },
+          region: { es: "Pelvis · Transición Axial-Apendicular", en: "Pelvis · Axial-Appendicular Junction", fr: "Bassin · Jonction Axiale-Appendiculaire" },
+          overview: {
+            es: "Anillo osteoarticular formado por ambos huesos coxales (ilion, isquion, pubis) y el sacro posterior.",
+            en: "Osteoarticular ring formed by paired hip bones (ilium, ischium, pubis) and posterior sacrum.",
+            fr: "Anneau ostéo-articulaire formé des os coxaux et du sacrum."
+          },
+          relations: {
+            es: "Contiene vísceras pélvicas, vejiga urinaria, recto y estructuras reproductoras; recibe cabezas femorales en el acetábulo.",
+            en: "Houses pelvic viscera, urinary bladder, rectum, and reproductive structures; receives femoral heads in acetabulum.",
+            fr: "Contient les viscères pelviens, vessie et rectum ; reçoit les têtes fémorales à l'acétabulum."
+          },
+          neurovascular: {
+            es: "Arterias y venas ilíacas internas y externas; plexos sacro y lumbosacro.",
+            en: "Internal and external iliac arteries/veins; sacral and lumbosacral plexuses.",
+            fr: "Artères et veines iliaques internes/externes ; plexus sacré."
+          },
+          action: {
+            es: "Transferencia de peso desde el tronco a los miembros inferiores y protección visceral pélvica.",
+            en: "Weight transfer from trunk to lower limbs and pelvic visceral protection.",
+            fr: "Transfert du poids du tronc vers les membres inférieurs et protection viscérale."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: La cresta ilíaca (nivel L4) y las espinas ilíacas anterosuperiores son referencias clave para punción lumbar, palpación obstétrica y drenajes.",
+            en: "Clinical/Nursing: Iliac crest (L4 landmark) and ASIS guide lumbar puncture, obstetric palpation, and surgical landmarks.",
+            fr: "Clinique/Soins : La crête iliaque (repère L4) et l'EIAS guident la ponction lombaire et la palpation clinique."
+          }
+        },
+        {
+          id: "b_femur_tibia_fibula",
+          colorId: "#000006",
+          layer: "bone",
+          pinCode: "O6",
+          focus: { x: 42, y: 156, scale: 1.85 },
+          latin: "Femur, Patella, Tibia et Fibula",
+          name: {
+            es: "Fémur, Rótula, Tibia y Fíbula (Miembro Inferior)",
+            en: "Femur, Patella, Tibia & Fibula (Lower Limb)",
+            fr: "Fémur, Patella, Tibia et Fibula (Membre Inférieur)"
+          },
+          region: { es: "Muslo y Pierna", en: "Thigh & Leg", fr: "Cuisse et Jambe" },
+          overview: {
+            es: "Fémur como hueso más largo y resistente, rótula sesamoidea, tibia de carga principal y fíbula lateral de estabilización.",
+            en: "Femur as longest/strongest bone, sesamoid patella, weight-bearing tibia, and stabilizing lateral fibula.",
+            fr: "Fémur (os le plus long), patella, tibia (portant) et fibula latérale."
+          },
+          relations: {
+            es: "El cuello de la fíbula rodea al nervio fibular común; el borde anterior de la tibia es subcutáneo.",
+            en: "Fibular neck wraps around common fibular nerve; anterior tibial border is subcutaneous.",
+            fr: "Col de la fibula en rapport avec le nerf fibulaire commun ; bord tibial antérieur sous-cutané."
+          },
+          neurovascular: {
+            es: "Arterias femoral, poplítea, tibial anterior/posterior y fibular; venas safenas y profundas.",
+            en: "Femoral, popliteal, anterior/posterior tibial, and fibular arteries; saphenous and deep veins.",
+            fr: "Artères fémorale, poplitée, tibiales et fibulaire ; veines saphènes et profondes."
+          },
+          action: {
+            es: "Soporte de carga en bipedestación, marcha, carrera y transmisión de fuerza muscular a tobillo/pie.",
+            en: "Stance load support, walking/running mechanics, and muscular force transfer to ankle/foot.",
+            fr: "Soutien en station debout, locomotion et transmission des forces au pied."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: Compresión o trauma en el cuello de la fíbula puede lesionar el nervio fibular común y producir pie caído ('steppage').",
+            en: "Clinical/Nursing: Trauma or compression at the fibular neck can injure the common fibular nerve, causing foot drop ('steppage' gait).",
+            fr: "Clinique/Soins : L'atteinte du nerf fibulaire commun au col de la fibula entraîne un pied tombant (steppage)."
+          }
+        },
+
+        // --- 6. ENDOCRINO Y ÓRGANOS VISCERALES (7..12) ---
+        {
+          id: "e_pituitary_thyroid",
+          colorId: "#000007",
+          layer: "endocrine",
+          pinCode: "E1",
+          focus: { x: 0, y: -132, scale: 2.3 },
+          latin: "Glandula thyroidea et Hypophysis",
+          name: {
+            es: "Glándula Tiroides y Eje Hipotálamo-Hipofisario",
+            en: "Thyroid Gland & Hypothalamic-Pituitary Axis",
+            fr: "Glande Thyroïde et Axe Hypothalamo-Hypophysaire"
+          },
+          region: { es: "Silla Turca y Región Cervical Anterior", en: "Sella Turcica & Anterior Neck", fr: "Selle Turcique et Région Cervicale Antérieure" },
+          overview: {
+            es: "Glándula endocrina bilobulada anterior a la tráquea (C5–T1) integrada con la regulación neuroendocrina central.",
+            en: "Bilobed endocrine gland anterior to trachea (C5–T1) integrated with central neuroendocrine control.",
+            fr: "Glande thyroïde bilobée pré-trachéale (C5–T1) couplée à l'axe hypothalamo-hypophysaire."
+          },
+          relations: {
+            es: "Rodea lateralmente cartílagos tiroides/cricoideo y tráquea; glándulas paratiroides en cara posterior.",
+            en: "Flanks thyroid/cricoid cartilages and trachea; parathyroid glands lie on posterior aspect.",
+            fr: "Encadre le larynx et la trachée ; parathyroïdes sur la face postérieure."
+          },
+          neurovascular: {
+            es: "Arterias tiroideas superior e inferior; venas tiroideas superior, media e inferior; nervio laríngeo recurrente.",
+            en: "Superior and inferior thyroid arteries; superior, middle, and inferior thyroid veins; recurrent laryngeal nerve.",
+            fr: "Artères thyroïdiennes supérieure/inférieure ; veines thyroïdiennes ; nerf laryngé récurrent."
+          },
+          action: {
+            es: "Síntesis de T3/T4 y calcitonina; control del metabolismo basal, termogénesis y calcemia.",
+            en: "T3/T4 and calcitonin synthesis; control of basal metabolic rate, thermogenesis, and calcium balance.",
+            fr: "Sécrétion de T3/T4 et calcitonine ; métabolisme basal, thermogénèse et calcémie."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: En cirugía tiroidea o bocio voluminoso, vigilar ronquera/disfonía por proximidad del nervio laríngeo recurrente y tetania por hipocalcemia.",
+            en: "Clinical/Nursing: Post-thyroidectomy, monitor hoarseness/stridor (recurrent laryngeal nerve proximity) and hypocalcemic tetany.",
+            fr: "Clinique/Soins : Surveiller la voix (nerf laryngé récurrent) et l'hypocalcémie après chirurgie thyroïdienne."
+          }
+        },
+        {
+          id: "e_lungs_trachea",
+          colorId: "#000008",
+          layer: "endocrine",
+          pinCode: "E2",
+          focus: { x: 0, y: -74, scale: 1.9 },
+          latin: "Trachea et Pulmones (Dexter et Sinister)",
+          name: {
+            es: "Tráquea y Pulmones (Intercambio Gaseoso)",
+            en: "Trachea & Lungs (Gas Exchange)",
+            fr: "Trachée et Poumons (Échanges Gazeux)"
+          },
+          region: { es: "Cavidad Torácica · Aparato Respiratorio", en: "Thoracic Cavity · Respiratory System", fr: "Cavité Thoracique · Appareil Respiratoire" },
+          overview: {
+            es: "Vía aérea cartilaginosa bifurcada en carina hacia pulmón derecho (3 lóbulos) e izquierdo (2 lóbulos + língula).",
+            en: "Cartilaginous airway bifurcating at carina into right lung (3 lobes) and left lung (2 lobes + lingula).",
+            fr: "Trachée bifurquant à la carène vers poumon droit (3 lobes) et gauche (2 lobes)."
+          },
+          relations: {
+            es: "Separados por el mediastino; cubiertos por pleura visceral y parietal con espacio pleural virtual.",
+            en: "Separated by mediastinum; invested by visceral and parietal pleura with potential pleural cavity.",
+            fr: "Séparés par le médiastin ; entourés des feuillets pleuraux."
+          },
+          neurovascular: {
+            es: "Circulación pulmonar (arterias/venas pulmonares) para hematosis y arterias bronquiales para nutrición parenquimatosa.",
+            en: "Pulmonary circulation (pulmonary arteries/veins) for gas exchange and bronchial arteries for parenchymal nutrition.",
+            fr: "Circulation pulmonaire (hématose) et artères bronchiques (nutrition tissulaire)."
+          },
+          action: {
+            es: "Ventilación alveolar, difusión de O2 y eliminación de CO2, además de regulación ácido-base.",
+            en: "Alveolar ventilation, O2 diffusion and CO2 elimination, plus acid-base homeostasis.",
+            fr: "Ventilation alvéolaire, échanges O2/CO2 et régulation acido-basique."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: Auscultar bases y vértices comparativamente; el bronquio principal derecho es más ancho y vertical, favoreciendo aspiraciones.",
+            en: "Clinical/Nursing: Auscultate bases and apices bilaterally; right main bronchus is wider and more vertical, making aspiration more common on the right.",
+            fr: "Clinique/Soins : La bronche souche droite est plus verticale et large, favorisant l'inhalation de corps étrangers."
+          }
+        },
+        {
+          id: "e_liver_gallbladder",
+          colorId: "#000009",
+          layer: "endocrine",
+          pinCode: "E3",
+          focus: { x: -24, y: -14, scale: 2.1 },
+          latin: "Hepar et Vesica biliaris",
+          name: {
+            es: "Hígado y Vesícula Biliar",
+            en: "Liver & Gallbladder",
+            fr: "Foie et Vésicule Biliaire"
+          },
+          region: { es: "Hipocondrio Derecho y Epigastrio", en: "Right Hypochondrium & Epigastrium", fr: "Hypocondre Droit et Épigastre" },
+          overview: {
+            es: "Mayor glándula del organismo bajo la cúpula diafragmática derecha; almacena y concentra bilis en la vesícula biliar.",
+            en: "Largest gland in body beneath right hemidiaphragm; gallbladder stores and concentrates bile.",
+            fr: "Plus grande glande sous la coupole diaphragmatique droite ; vésicule biliaire réservoir de bile."
+          },
+          relations: {
+            es: "Contacta con diafragma, estómago, duodeno, flexura cólica derecha y riñón derecho.",
+            en: "Related to diaphragm, stomach, duodenum, right colic flexure, and right kidney.",
+            fr: "En rapport avec diaphragme, estomac, duodénum, côlon droit et rein droit."
+          },
+          neurovascular: {
+            es: "Doble irrigación: vena porta hepática (~75% flujo) y arteria hepática propia (~25%); drenaje por venas hepáticas a VCI.",
+            en: "Dual supply: hepatic portal vein (~75% flow) and proper hepatic artery (~25%); hepatic veins drain to IVC.",
+            fr: "Double apport : veine porte (~75 %) et artère hépatique propre (~25 %) ; veines hépatiques vers VCI."
+          },
+          action: {
+            es: "Metabolismo de carbohidratos/lípidos/proteínas, síntesis de albúmina y factores de coagulación, detoxificación y secreción biliar.",
+            en: "Carbohydrate/lipid/protein metabolism, albumin and clotting factor synthesis, detoxification, and bile secretion.",
+            fr: "Métabolisme énergétique, synthèse protéique/coagulation, détoxication et sécrétion biliaire."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: Dolor cólico biliar en hipocondrio derecho puede irradiar al hombro/escápula derecha por irritación diafragmática (nervio frénico C3–C5).",
+            en: "Clinical/Nursing: Biliary colic in RUQ may refer to right shoulder/scapula via diaphragmatic irritation (phrenic nerve C3–C5).",
+            fr: "Clinique/Soins : Douleur biliaire irradiant vers l'épaule droite par irritation diaphragmatique (nerf phrénique C3–C5)."
+          }
+        },
+        {
+          id: "e_stomach_pancreas",
+          colorId: "#00000a",
+          layer: "endocrine",
+          pinCode: "E4",
+          focus: { x: 18, y: 2, scale: 2.1 },
+          latin: "Gaster et Pancreas",
+          name: {
+            es: "Estómago y Páncreas (Exocrino y Endocrino)",
+            en: "Stomach & Pancreas (Exocrine & Endocrine)",
+            fr: "Estomac et Pancréas (Exocrine et Endocrine)"
+          },
+          region: { es: "Epigastrio y Cuadrante Superior Izquierdo", en: "Epigastrium & Left Upper Quadrant", fr: "Épigastre et Quadrant Supérieur Gauche" },
+          overview: {
+            es: "Reservorio gástrico muscular con secreción ácida/pepsina y glándula pancreática (jugo pancreático e islotes de Langerhans).",
+            en: "Muscular gastric reservoir secreting acid/pepsin paired with pancreas (digestive enzymes and Langerhans islets).",
+            fr: "Estomac digestif et pancréas (enzymes digestives exocrines et îlots endocrines)."
+          },
+          relations: {
+            es: "Páncreas retroperitoneal/secundario en marco duodenal hasta el hilio esplénico; estómago anterior a bolsa omental.",
+            en: "Pancreas lies across posterior abdominal wall from duodenal C-loop to spleen; stomach anterior to omental bursa.",
+            fr: "Pancréas dans le cadre duodénal jusqu'à la rate ; estomac en avant de la bourse omentale."
+          },
+          neurovascular: {
+            es: "Tronco celíaco (arterias gástricas, gastroduodenal, esplénica) y arcadas pancreatoduodenales; nervios vagos.",
+            en: "Celiac trunk (gastric, gastroduodenal, splenic arteries) and pancreaticoduodenal arcades; vagus nerves.",
+            fr: "Tronc cœliaque (artères gastriques, gastroduodénale, splénique) ; nerfs vagues."
+          },
+          action: {
+            es: "Digestión química/mecánica gástrica y regulación glucémica mediante insulina, glucagón y somatostatina.",
+            en: "Gastric mechanical/chemical digestion and glycemic control via insulin, glucagon, and somatostatin.",
+            fr: "Digestion gastrique et régulation glycémique (insuline, glucagon)."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: En pancreatitis aguda o úlcera péptica posterior, el dolor epigástrico puede irradiar en cinturón hacia el dorso; monitorizar glucemia y amilasa/lipasa.",
+            en: "Clinical/Nursing: Pancreatitis or posterior ulcer pain may radiate to the back; monitor blood glucose, fluid balance, and lipase.",
+            fr: "Clinique/Soins : Douleur épigastrique irradiant vers le dos en cas de pancréatite ; surveiller glycémie et hydratation."
+          }
+        },
+        {
+          id: "e_kidneys_adrenals",
+          colorId: "#00000b",
+          layer: "endocrine",
+          pinCode: "E5",
+          focus: { x: 26, y: 26, scale: 2.0 },
+          latin: "Renes et Glandulae suprarenales",
+          name: {
+            es: "Riñones y Glándulas Suprarrenales",
+            en: "Kidneys & Suprarenal (Adrenal) Glands",
+            fr: "Reins et Glandes Surrénales"
+          },
+          region: { es: "Retroperitoneo (T12–L3)", en: "Retroperitoneum (T12–L3)", fr: "Rétropéritoine (T12–L3)" },
+          overview: {
+            es: "Órganos urinarios retroperitoneales coronados por glándulas suprarrenales (corteza esteroidea y médula catecolaminérgica).",
+            en: "Retroperitoneal urinary organs capped by adrenal glands (steroid cortex and catecholamine-secreting medulla).",
+            fr: "Reins rétropéritonéaux surmontés des glandes surrénales (corticosurrénale et médullosurrénale)."
+          },
+          relations: {
+            es: "El riñón derecho desciende ligeramente más por el hígado; cara posterior en relación con diafragma y psoas.",
+            en: "Right kidney sits slightly lower due to liver; posterior surface abuts diaphragm and psoas major.",
+            fr: "Rein droit légèrement plus bas sous le foie ; face postérieure au contact du psoas."
+          },
+          neurovascular: {
+            es: "Arterias renales directas desde aorta abdominal y venas renales hacia VCI; arterias suprarrenales superior/media/inferior.",
+            en: "Renal arteries directly from abdominal aorta and renal veins to IVC; superior/middle/inferior suprarenal arteries.",
+            fr: "Artères rénales issues de l'aorte abdominale et veines rénales vers la VCI."
+          },
+          action: {
+            es: "Filtración glomerular, balance hidroelectrolítico/ácido-base, eritropoyetina y respuesta al estrés (cortisol/adrenalina).",
+            en: "Glomerular filtration, fluid/electrolyte/acid-base balance, erythropoietin, and stress hormone release.",
+            fr: "Filtration glomérulaire, équilibre hydro-électrolytique, érythropoïétine et sécrétion surrénalienne."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: La percusión costovertebral (puño-percusión) evalúa sensibilidad renal; registrar diuresis horaria (≥0.5 mL/kg/h en adulto) en pacientes críticos.",
+            en: "Clinical/Nursing: Costovertebral angle percussion assesses renal tenderness; track hourly urine output (≥0.5 mL/kg/h in adults) in acute care.",
+            fr: "Clinique/Soins : La fosse lombaire guide l'examen rénal ; surveiller la diurèse horaire (≥0,5 mL/kg/h chez l'adulte)."
+          }
+        },
+        {
+          id: "e_intestines_pelvic",
+          colorId: "#00000c",
+          layer: "endocrine",
+          pinCode: "E6",
+          focus: { x: 0, y: 48, scale: 1.95 },
+          latin: "Intestinum tenue et Intestinum crassum",
+          name: {
+            es: "Intestino Delgado, Colon y Vejiga Urinaria",
+            en: "Small Intestine, Colon & Urinary Bladder",
+            fr: "Intestin Grêle, Côlon et Vessie"
+          },
+          region: { es: "Cavidad Abdominopélvica", en: "Abdominopelvic Cavity", fr: "Cavité Abdominopelvienne" },
+          overview: {
+            es: "Asas yeyunoileales de absorción, marco cólico (ciego/apéndice, colon ascendente, transverso, descendente, sigmoide) y reservorio vesical.",
+            en: "Jejunoileal absorptive loops, colonic frame (cecum/appendix, ascending, transverse, descending, sigmoid), and urinary bladder.",
+            fr: "Intestin grêle absorbant, cadre colique (caeco-appendice, côlons) et vessie."
+          },
+          relations: {
+            es: "Fosa ilíaca derecha alberga ciego/apéndice; fosa ilíaca izquierda el colon sigmoide; vejiga en pelvis menor retropúbica.",
+            en: "RLQ contains cecum/appendix; LLQ contains sigmoid colon; bladder lies retropubic in lesser pelvis.",
+            fr: "FID : caecum/appendice ; FIG : côlon sigmoïde ; vessie rétropubienne."
+          },
+          neurovascular: {
+            es: "Arterias mesentéricas superior e inferior, plexo entérico y drenaje portal/sistémico.",
+            en: "Superior and inferior mesenteric arteries, enteric nervous plexus, and portal/systemic venous drainage.",
+            fr: "Artères mésentériques supérieure et inférieure, plexus entérique et drainage veineux."
+          },
+          action: {
+            es: "Absorción de nutrientes y agua, microbiota y propulsión peristáltica hacia defecación y micción.",
+            en: "Nutrient and water absorption, microbiota function, and peristaltic propulsion toward defecation and micturition.",
+            fr: "Absorption hydro-électrolytique, microbiote, transit intestinal et miction."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: El punto de McBurney (tercio lateral de línea EIAS-ombligo) orienta en apendicitis aguda; la auscultación abdominal precede siempre a la palpación.",
+            en: "Clinical/Nursing: McBurney's point (one-third from ASIS to umbilicus) guides appendicitis exam; auscultate bowel sounds before palpation.",
+            fr: "Clinique/Soins : Le point de McBurney guide l'examen appendiculaire ; ausculter l'abdomen avant de palper."
+          }
+        },
+
+        // --- 5. SISTEMA NERVIOSO (13..18) ---
+        {
+          id: "n_brain_stem",
+          colorId: "#00000d",
+          layer: "nervous",
+          pinCode: "N1",
+          focus: { x: 0, y: -186, scale: 2.3 },
+          latin: "Encephalon (Cerebrum, Cerebellum et Truncus encephali)",
+          name: {
+            es: "Encéfalo (Hemisferios, Cerebelo y Tronco Encefálico)",
+            en: "Brain (Cerebral Hemispheres, Cerebellum & Brainstem)",
+            fr: "Encéphale (Hémisphères, Cervelet et Tronc Cérébral)"
+          },
+          region: { es: "Cavidad Craneal · Sistema Nervioso Central", en: "Cranial Cavity · Central Nervous System", fr: "Cavité Crânienne · Système Nerveux Central" },
+          overview: {
+            es: "Centro de integración cortical, coordinación cerebelosa y núcleos vitales del tronco encefálico (mesencéfalo, puente, bulbo).",
+            en: "Cortical integration hub, cerebellar coordination center, and vital brainstem nuclei (midbrain, pons, medulla).",
+            fr: "Centre d'intégration corticale, cervelet et noyaux vitaux du tronc cérébral."
+          },
+          relations: {
+            es: "Envuelto por duramadre, aracnoides y piamadre con LCR en ventrículos y espacio subaracnoideo.",
+            en: "Invested by dura, arachnoid, and pia mater with CSF circulating in ventricles and subarachnoid space.",
+            fr: "Entouré des méninges avec circulation du liquide cérébro-spinal (LCS)."
+          },
+          neurovascular: {
+            es: "Polígono arterial cerebral (circulación carotídea interna y vertebrobasilar); senos durales y venas cerebrales.",
+            en: "Cerebral arterial circle (internal carotid and vertebrobasilar systems); dural venous sinuses.",
+            fr: "Cercle artériel du cerveau (carotides internes et système vertébro-basilaire) ; sinus veineux."
+          },
+          action: {
+            es: "Cognición, control motor voluntario, sensibilidad, equilibrio y regulación cardiorrespiratoria basal.",
+            en: "Cognition, voluntary motor control, sensation, balance, and baseline cardiorespiratory control.",
+            fr: "Fonctions cognitives, motricité, sensibilité, équilibre et régulation végétative."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: La escala de Glasgow (GCS) y el diámetro/reactividad pupilar detectan precozmente hipertensión intracraneal o herniación.",
+            en: "Clinical/Nursing: Glasgow Coma Scale (GCS) and pupil size/reactivity detect early raised intracranial pressure or herniation.",
+            fr: "Clinique/Soins : Le score de Glasgow et la pupillométrie dépistent précocement l'hypertension intracrânienne."
+          }
+        },
+        {
+          id: "n_spinal_cord",
+          colorId: "#00000e",
+          layer: "nervous",
+          pinCode: "N2",
+          focus: { x: 0, y: -35, scale: 1.9 },
+          latin: "Medulla spinalis et Cauda equina",
+          name: {
+            es: "Médula Espinal y Cola de Caballo",
+            en: "Spinal Cord & Cauda Equina",
+            fr: "Moelle Épinière et Queue de Cheval"
+          },
+          region: { es: "Conducto Vertebral · Sistema Nervioso Central", en: "Vertebral Canal · Central Nervous System", fr: "Canal Vertébral · Système Nerveux Central" },
+          overview: {
+            es: "Cordón nervioso segmentado desde el foramen magno hasta el cono medular (L1–L2 en adulto), prolongado por raíces lumbosacras.",
+            en: "Segmented neural cord from foramen magnum to conus medullaris (L1–L2 in adults), continued by lumbosacral roots.",
+            fr: "Moelle spinale du foramen magnum au cône médullaire (L1–L2) et racines de la queue de cheval."
+          },
+          relations: {
+            es: "Rodeada por líquido cefalorraquídeo y meninges espinales; emite 31 pares de nervios espinales.",
+            en: "Bathed in CSF within spinal meninges; gives rise to 31 pairs of spinal nerves.",
+            fr: "Entourée de LCS et des méninges ; origine de 31 paires de nerfs spinaux."
+          },
+          neurovascular: {
+            es: "Arteria espinal anterior, arterias espinales posteriores y arteria radicular magna de Adamkiewicz.",
+            en: "Anterior spinal artery, posterior spinal arteries, and radicular artery of Adamkiewicz.",
+            fr: "Artère spinale antérieure, artères spinales postérieures et artère d'Adamkiewicz."
+          },
+          action: {
+            es: "Conducción ascendente sensitiva y descendente motora, además de arcos reflejos segmentarios.",
+            en: "Ascending sensory and descending motor conduction, plus segmental spinal reflexes.",
+            fr: "Voies sensitives/motrices et réflexes médullaires segmentaires."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: La punción lumbar en adultos se realiza por debajo de L2 (habitualmente L3–L4 o L4–L5) para evitar lesionar el cono medular.",
+            en: "Clinical/Nursing: Adult lumbar puncture is performed below L2 (typically L3–L4 or L4–L5) to avoid injuring the conus medullaris.",
+            fr: "Clinique/Soins : Ponction lombaire chez l'adulte en L3–L4 ou L4–L5, sous le cône médullaire."
+          }
+        },
+        {
+          id: "n_brachial_plexus",
+          colorId: "#00000f",
+          layer: "nervous",
+          pinCode: "N3",
+          focus: { x: -58, y: -98, scale: 2.15 },
+          latin: "Plexus brachialis (C5–T1)",
+          name: {
+            es: "Plexo Braquial (Raíces C5–T1 y Troncos)",
+            en: "Brachial Plexus (C5–T1 Roots & Trunks)",
+            fr: "Plexus Brachial (Racines C5–T1 et Troncs)"
+          },
+          region: { es: "Triángulo Cervical Posterior y Axila", en: "Posterior Cervical Triangle & Axilla", fr: "Région Supraclaviculaire et Axillaire" },
+          overview: {
+            es: "Red nerviosa formada por ramos anteriores de C5–C8 y T1 que origina la inervación motora y sensitiva del miembro superior.",
+            en: "Nerve network from C5–C8 and T1 anterior rami giving motor and sensory supply to the upper extremity.",
+            fr: "Réseau nerveux issu des rameaux ventraux C5–T1 destinés au membre supérieur."
+          },
+          relations: {
+            es: "Emergen entre músculos escalenos anterior y medio junto a la arteria subclavia; atraviesa la axila.",
+            en: "Emerges between anterior and middle scalenes alongside subclavian artery; courses through axilla.",
+            fr: "Passe entre scalènes antérieur et moyen avec l'artère subclavière puis dans l'aisselle."
+          },
+          neurovascular: {
+            es: "Relación estrecha con arterias subclavia y axilar; irrigación vasa nervorum segmentaria.",
+            en: "Closely related to subclavian and axillary arteries; segmental vasa nervorum supply.",
+            fr: "Rapport étroit avec les artères subclavière et axillaire."
+          },
+          action: {
+            es: "Coordina musculatura escapulohumeral, del brazo, antebrazo y mano, y recoge sensibilidad cutánea.",
+            en: "Coordinates shoulder, arm, forearm, and hand musculature and conveys cutaneous sensation.",
+            fr: "Commande motrice et sensitive du membre supérieur et de la main."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: La tracción excesiva del ángulo hombro-cuello (C5–C6) puede producir parálisis de Erb-Duchenne ('propina de camarero'); evitar tracción forzada en partos o movilizaciones.",
+            en: "Clinical/Nursing: Excessive neck-shoulder traction (C5–C6) can cause Erb-Duchenne palsy ('waiter's tip'); avoid forced traction during transfers/deliveries.",
+            fr: "Clinique/Soins : L'étirement C5–C6 peut causer une paralysie d'Erb ; éviter toute traction excessive de l'épaule."
+          }
+        },
+        {
+          id: "n_median_radial",
+          colorId: "#000010",
+          layer: "nervous",
+          pinCode: "N4",
+          focus: { x: -84, y: -22, scale: 2.0 },
+          latin: "Nervus medianus et Nervus radialis",
+          name: {
+            es: "Nervios Mediano y Radial",
+            en: "Median & Radial Nerves",
+            fr: "Nerfs Médian et Radial"
+          },
+          region: { es: "Brazo, Antebrazo y Mano", en: "Arm, Forearm & Hand", fr: "Bras, Avant-bras et Main" },
+          overview: {
+            es: "El nervio radial inerva extensores posteriores de brazo/antebrazo; el mediano inerva flexores/pronadores anteriores y musculatura tenar.",
+            en: "Radial nerve supplies posterior arm/forearm extensors; median nerve supplies anterior flexors/pronators and thenar muscles.",
+            fr: "Nerf radial (extenseurs) et nerf médian (fléchisseurs/pronateurs et loge thénar)."
+          },
+          relations: {
+            es: "Mediano acompaña a la arteria braquial y cruza el túnel carpiano; radial rodea el húmero y pasa por el codo.",
+            en: "Median travels with brachial artery and passes through carpal tunnel; radial spirals humerus and crosses elbow.",
+            fr: "Médian dans le canal carpien ; radial contournant l'humérus."
+          },
+          neurovascular: {
+            es: "Acompañado por arterias braquial, radial, interósea y arco palmar superficial.",
+            en: "Accompanied by brachial, radial, interosseous arteries, and superficial palmar arch.",
+            fr: "En rapport avec les vaisseaux brachiaux, radiaux et palmaires."
+          },
+          action: {
+            es: "Extensión de codo/muñeca/dedos (radial) y pronación, oposición del pulgar y pinza fina (mediano).",
+            en: "Elbow/wrist/digit extension (radial) and pronation, thumb opposition, and fine pinch (median).",
+            fr: "Extension (radial) et pronation/opposition du pouce (médian)."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: El síndrome del túnel carpiano comprime el nervio mediano (parestesias en 1.º–3.º dedos); evitar venopunciones o compresiones prolongadas sobre zonas neuropáticas.",
+            en: "Clinical/Nursing: Carpal tunnel syndrome compresses the median nerve (digits 1–3 paresthesia); avoid prolonged pressure/constriction over symptomatic wrists.",
+            fr: "Clinique/Soins : Compression du nerf médian au canal carpien (paresthésies des 3 premiers doigts)."
+          }
+        },
+        {
+          id: "n_sciatic_nerve",
+          colorId: "#000011",
+          layer: "nervous",
+          pinCode: "N5",
+          focus: { x: 24, y: 122, scale: 1.95 },
+          latin: "Nervus ischiadicus (L4–S3)",
+          name: {
+            es: "Nervio Ciático (Nervio Isquiádico)",
+            en: "Sciatic Nerve (L4–S3)",
+            fr: "Nerf Sciatique (L4–S3)"
+          },
+          region: { es: "Región Glútea y Compartimento Posterior del Muslo", en: "Gluteal Region & Posterior Thigh", fr: "Région Glutéale et Loge Postérieure de la Cuisse" },
+          overview: {
+            es: "Nervio más voluminoso del cuerpo humano (L4–S3), formado por componentes tibial y fibular común que divergen en la fosa poplítea.",
+            en: "Largest nerve in the human body (L4–S3), composed of tibial and common fibular divisions diverging in popliteal fossa.",
+            fr: "Nerf le plus volumineux (L4–S3), se divisant en nerfs tibial et fibulaire commun."
+          },
+          relations: {
+            es: "Sale por el foramen infrapiriforme (habitualmente inferior al músculo piriforme) hacia la cara posterior del muslo.",
+            en: "Exits via infrapiriform foramen (usually inferior to piriformis) into posterior thigh.",
+            fr: "Émerge par le foramen infra-piriforme vers la face postérieure de la cuisse."
+          },
+          neurovascular: {
+            es: "Irrigado por arteria glútea inferior y ramas perforantes femorales profundas.",
+            en: "Supplied by inferior gluteal artery and perforating branches of deep femoral artery.",
+            fr: "Irrigué par l'artère glutéale inférieure et branches perforantes fémorales."
+          },
+          action: {
+            es: "Inerva isquiotibiales y, mediante sus ramos terminales, toda la musculatura y sensibilidad de pierna y pie.",
+            en: "Supplies hamstrings and, via terminal branches, all motor and sensory territories of leg and foot.",
+            fr: "Innerve les ischio-jambiers et, via ses branches, la jambe et le pied."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: Para inyección intramuscular glútea segura, aplicar en el cuadrante superoexterno (o sitio ventroglúteo) lejos del trayecto del nervio ciático.",
+            en: "Clinical/Nursing: For safe IM gluteal injections, use the upper outer quadrant (or ventrogluteal site) well clear of the sciatic nerve.",
+            fr: "Clinique/Soins : Injection IM fessière dans le quadrant supéro-externe ou site ventro-glutéal pour épargner le nerf sciatique."
+          }
+        },
+        {
+          id: "n_femoral_nerve",
+          colorId: "#000012",
+          layer: "nervous",
+          pinCode: "N6",
+          focus: { x: -36, y: 124, scale: 2.0 },
+          latin: "Nervus femoralis (L2–L4)",
+          name: {
+            es: "Nervio Femoral y Ramo Safeno",
+            en: "Femoral Nerve & Saphenous Branch",
+            fr: "Nerf Fémoral et Rameau Saphène"
+          },
+          region: { es: "Triángulo Femoral y Muslo Anterior", en: "Femoral Triangle & Anterior Thigh", fr: "Triangle Fémoral et Cuisse Antérieure" },
+          overview: {
+            es: "Principal ramo del plexo lumbar (L2–L4) que desciende entre psoas e ilíaco y pasa profundo al ligamento inguinal.",
+            en: "Major branch of lumbar plexus (L2–L4) descending between psoas and iliacus deep to inguinal ligament.",
+            fr: "Branche principale du plexus lombaire (L2–L4) passant sous le ligament inguinal."
+          },
+          relations: {
+            es: "Lateral a la arteria y vena femorales (fuera de la vaina femoral); su ramo safeno acompaña a la vena safena magna.",
+            en: "Lateral to femoral artery and vein (outside femoral sheath); saphenous nerve accompanies great saphenous vein.",
+            fr: "Latéral à l'artère fémorale ; le nerf saphène accompagne la grande veine saphène."
+          },
+          neurovascular: {
+            es: "Relación estrecha con vasos femorales y arteria circunfleja femoral lateral.",
+            en: "Closely associated with femoral vessels and lateral circumflex femoral artery.",
+            fr: "Proche des vaisseaux fémoraux et de l'artère circonflexe fémorale latérale."
+          },
+          action: {
+            es: "Flexión de cadera (iliopsoas/pectíneo), extensión de rodilla (cuádriceps) y sensibilidad anteromedial de muslo/pierna.",
+            en: "Hip flexion, knee extension (quadriceps), and anteromedial thigh/leg cutaneous sensation.",
+            fr: "Extension du genou (quadriceps), flexion de hanche et sensibilité antéro-médiale."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: El reflejo rotuliano (patelar) evalúa integridad segmentaria L2–L4/nervio femoral; en accesos femorales recordar mnemotecnia VAN (Vena–Arteria–Nervio de medial a lateral).",
+            en: "Clinical/Nursing: Patellar reflex tests L2–L4/femoral nerve; remember NAVL/VAN (Vein–Artery–Nerve medial to lateral) in groin access.",
+            fr: "Clinique/Soins : Le réflexe patellaire explore L2–L4/nerf fémoral ; repère vasculaire VAN (Veine–Artère–Nerf)."
+          }
+        },
+
+        // --- 4. CARDIOVASCULAR (19..24) ---
+        {
+          id: "c_heart_coronaries",
+          colorId: "#000013",
+          layer: "cardiovascular",
+          pinCode: "C1",
+          focus: { x: 10, y: -56, scale: 2.3 },
+          latin: "Cor et Arteriae coronariae",
+          name: {
+            es: "Corazón (4 Cavidades) y Arterias Coronarias",
+            en: "Heart (4 Chambers) & Coronary Arteries",
+            fr: "Cœur (4 Cavités) et Artères Coronaires"
+          },
+          region: { es: "Mediastino Medio", en: "Middle Mediastinum", fr: "Médiastin Moyen" },
+          overview: {
+            es: "Bomba muscular tetracameral con aurículas y ventrículos separados por tabiques y válvulas, irrigada por coronarias izquierda y derecha.",
+            en: "Four-chambered muscular pump with valved atria and ventricles supplied by left and right coronary arteries.",
+            fr: "Pompe à quatre cavités avec valves et vascularisation coronarienne gauche et droite."
+          },
+          relations: {
+            es: "Rodeado por pericardio fibroso y seroso; posterior al esternón y cartílagos costales 3.ª–6.ª.",
+            en: "Enclosed by fibrous and serous pericardium; posterior to sternum and costal cartilages 3–6.",
+            fr: "Entouré du péricarde, en arrière du sternum et des cartilages costaux."
+          },
+          neurovascular: {
+            es: "Arterias coronarias (descendente anterior/IVA, circunfleja y coronaria derecha); seno coronario; plexo cardiaco.",
+            en: "Coronary arteries (LAD, circumflex, right coronary); coronary sinus; cardiac plexus.",
+            fr: "Artères coronaires (IVA, circonflexe, coronaire droite) et sinus coronaire."
+          },
+          action: {
+            es: "Impulsa sangre desoxigenada al circuito pulmonar (VD) y sangre oxigenada sistémica (VI) mediante ciclo sistólico/diastólico.",
+            en: "Pumps deoxygenated blood to pulmonary circuit (RV) and oxygenated systemic blood (LV) across cardiac cycle.",
+            fr: "Assure le débit pulmonaire (VD) et systémique (VG) selon le cycle cardiaque."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: Focos auscultatorios: aórtico (2.º EID paraesternal), pulmonar (2.º EII), tricúspide (4.º–5.º EII) y mitral/apex (5.º EII línea medioclavicular).",
+            en: "Clinical/Nursing: Auscultation sites: aortic (2nd RICS), pulmonic (2nd LICS), tricuspid (4th–5th LICS), mitral/apex (5th LICS MCL).",
+            fr: "Clinique/Soins : Foyers d'auscultation : aortique (2e EID), pulmonaire (2e EIG), tricuspide (4e–5e EIG) et mitral (5e EIG LMC)."
+          }
+        },
+        {
+          id: "c_aorta_branches",
+          colorId: "#000014",
+          layer: "cardiovascular",
+          pinCode: "C2",
+          focus: { x: -4, y: -36, scale: 1.95 },
+          latin: "Aorta (Arcus, Thoracica et Abdominalis)",
+          name: {
+            es: "Cayado Aórtico y Aorta Torácica / Abdominal",
+            en: "Aortic Arch & Thoracic / Abdominal Aorta",
+            fr: "Crosse Aortique et Aorte Thoracique / Abdominale"
+          },
+          region: { es: "Mediastino y Retroperitoneo", en: "Mediastinum & Retroperitoneum", fr: "Médiastin et Rétropéritoine" },
+          overview: {
+            es: "Tronco arterial elástico principal desde el ventrículo izquierdo; da tronco braquiocefálico, carótida común izq. y subclavia izq., y desciende a ilíacas.",
+            en: "Main elastic arterial trunk from LV; gives brachiocephalic, left common carotid, and left subclavian arteries, descending to iliac bifurcation.",
+            fr: "Tronc artériel principal issu du VG, donnant les troncs supra-aortiques et descendant jusqu'à la bifurcation iliaque."
+          },
+          relations: {
+            es: "Cayado cruza sobre bronquio principal izquierdo y arteria pulmonar; aorta abdominal desciende anterior a cuerpos vertebrales L1–L4.",
+            en: "Arch arches over left main bronchus and pulmonary artery; abdominal aorta descends anterior to L1–L4 vertebral bodies.",
+            fr: "Crosse au-dessus de la bronche gauche ; aorte abdominale en avant de L1–L4."
+          },
+          neurovascular: {
+            es: "Ramas viscerales (tronco celíaco, AMS, renales, AMI) y parietales/terminales (ilíacas comunes).",
+            en: "Visceral branches (celiac, SMA, renal, IMA) and parietal/terminal branches (common iliacs).",
+            fr: "Branches viscérales (tronc cœliaque, AMS, rénales, AMI) et iliaques communes."
+          },
+          action: {
+            es: "Amortigua la presión pulsátil ('efecto Windkessel') y distribuye gasto cardiaco a todos los territorios sistémicos.",
+            en: "Dampens pulsatile pressure (Windkessel effect) and distributes cardiac output across systemic beds.",
+            fr: "Lisse la pression artérielle (effet Windkessel) et distribue le débit systémique."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: La bifurcación aórtica ocurre en torno a L4 (cerca del nivel umbilical); en pacientes con factores de riesgo, palpar con suavidad pulso aórtico abdominal.",
+            en: "Clinical/Nursing: Aortic bifurcation sits near L4 (around umbilical level); gently palpate abdominal aorta in at-risk patients.",
+            fr: "Clinique/Soins : Bifurcation aortique vers L4 (niveau ombilical) ; palpation abdominale prudente."
+          }
+        },
+        {
+          id: "c_carotid_subclavian",
+          colorId: "#000015",
+          layer: "cardiovascular",
+          pinCode: "C3",
+          focus: { x: -24, y: -135, scale: 2.15 },
+          latin: "Arteriae carotides communes et subclaviae",
+          name: {
+            es: "Arterias Carótidas y Subclavias",
+            en: "Carotid & Subclavian Arteries",
+            fr: "Artères Carotides et Subclavières"
+          },
+          region: { es: "Cuello y Región Supraclavicular", en: "Neck & Supraclavicular Region", fr: "Cou et Région Supraclaviculaire" },
+          overview: {
+            es: "Arterias carótidas comunes (interna para encéfalo y externa para cara/cuello) y subclavias (continuadas como axilares hacia miembros superiores).",
+            en: "Common carotid arteries (internal for brain, external for face/neck) and subclavians (continuing as axillary into upper limbs).",
+            fr: "Artères carotides communes (interne/externe) et subclavières (puis axillaires)."
+          },
+          relations: {
+            es: "Carótida común discurre en la vaina carotídea junto a vena yugular interna y nervio vago (CN X).",
+            en: "Common carotid runs in carotid sheath alongside internal jugular vein and vagus nerve (CN X).",
+            fr: "Carotide commune dans la gaine carotidienne avec veine jugulaire interne et nerf vague (X)."
+          },
+          neurovascular: {
+            es: "Seno carotídeo (barorreceptor) y cuerpo carotídeo (quimiorreceptor) en bifurcación carotídea.",
+            en: "Carotid sinus (baroreceptor) and carotid body (chemoreceptor) at carotid bifurcation.",
+            fr: "Sinus carotidien (barorécepteur) et glomus carotidien à la bifurcation."
+          },
+          action: {
+            es: "Perfusión encefálica, facial y del miembro superior, además de regulación refleja de presión arterial y gases.",
+            en: "Cerebral, facial, and upper-limb perfusion plus baroreceptor/chemoreceptor homeostasis.",
+            fr: "Perfusions cérébrale, cervico-faciale et du membre supérieur ; baroréflexe."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: Palpar pulso carotídeo de un solo lado cada vez (nunca bilateral simultáneo) para evitar isquemia cerebral o respuesta vagal excesiva.",
+            en: "Clinical/Nursing: Palpate one carotid artery at a time (never both simultaneously) to avoid cerebral hypoperfusion or excessive vagal response.",
+            fr: "Clinique/Soins : Palper une seule carotide à la fois pour éviter l'ischémie cérébrale ou l'hyperréflexie vagale."
+          }
+        },
+        {
+          id: "c_brachial_radial",
+          colorId: "#000016",
+          layer: "cardiovascular",
+          pinCode: "C4",
+          focus: { x: -78, y: -32, scale: 2.0 },
+          latin: "Arteria brachialis et Arteria radialis",
+          name: {
+            es: "Arterias Braquial y Radial",
+            en: "Brachial & Radial Arteries",
+            fr: "Artères Brachiale et Radiale"
+          },
+          region: { es: "Brazo, Fosa Cubital y Muñeca", en: "Arm, Cubital Fossa & Wrist", fr: "Bras, Pli du Coude et Poignet" },
+          overview: {
+            es: "Arteria braquial en compartimento anterior del brazo, bifurcándose en fosa cubital en arterias radial (lateral) y ulnar (medial).",
+            en: "Brachial artery in anterior arm compartment, bifurcating in cubital fossa into lateral radial and medial ulnar arteries.",
+            fr: "Artère brachiale se divisant au pli du coude en artères radiale et ulnaire."
+          },
+          relations: {
+            es: "Pulso radial palpable en cara anterolateral de muñeca (canal del pulso); arteria braquial medial al tendón del bíceps.",
+            en: "Radial pulse palpable at anterolateral wrist; brachial artery lies medial to biceps tendon in cubital fossa.",
+            fr: "Pouls radial palpable au poignet antéro-latéral ; brachiale médiale au tendon du biceps."
+          },
+          neurovascular: {
+            es: "Acompañada por venas braquiales/radiales y nervios mediano/radial.",
+            en: "Accompanied by brachial/radial veins and median/radial nerves.",
+            fr: "Accompagnée des veines satellites et des nerfs médian/radial."
+          },
+          action: {
+            es: "Irrigación de brazo, antebrazo y arcos palmares de la mano; punto estándar de toma de PA y pulso arterial.",
+            en: "Supplies arm, forearm, and palmar arches of hand; standard site for BP auscultation and arterial pulse/cannulation.",
+            fr: "Irrigue le bras, l'avant-bras et la main ; repère de mesure de PA et de pouls radial."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: La arteria braquial es el punto de referencia para auscultar presión arterial con manguito; la radial se usa para pulso y gasometría/cateterismo radial (test de Allen).",
+            en: "Clinical/Nursing: Brachial artery is standard for cuff BP auscultation; radial artery is used for pulse and ABG/radial line (check collateral flow).",
+            fr: "Clinique/Soins : Artère brachiale pour la mesure de PA ; artère radiale pour le pouls et les prélèvements artériels."
+          }
+        },
+        {
+          id: "c_vena_cava_jugular",
+          colorId: "#000017",
+          layer: "cardiovascular",
+          pinCode: "C5",
+          focus: { x: -12, y: -92, scale: 2.0 },
+          latin: "Vena cava superior et Vena jugularis interna",
+          name: {
+            es: "Vena Cava Superior, Yugulares y Subclavias",
+            en: "Superior Vena Cava, Jugular & Subclavian Veins",
+            fr: "Veine Cave Supérieure, Jugulaires et Subclavières"
+          },
+          region: { es: "Cuello, Tórax Superior y Mediastino", en: "Neck, Upper Thorax & Mediastinum", fr: "Cou, Thorax Supérieur et Médiastin" },
+          overview: {
+            es: "Tronco venoso que drena cabeza, cuello y miembros superiores hacia la aurícula derecha; incluye yugulares interna/externa y subclavias.",
+            en: "Venous trunk returning blood from head, neck, and upper limbs to right atrium; includes internal/external jugular and subclavian veins.",
+            fr: "Drainage veineux de la tête, du cou et des membres supérieurs vers l'atrium droit."
+          },
+          relations: {
+            es: "Yugular externa cruza superficial sobre el esternocleidomastoideo; yugular interna dentro de la vaina carotídea.",
+            en: "External jugular crosses superficially over SCM; internal jugular travels inside carotid sheath.",
+            fr: "Jugulaire externe superficielle sur le SCM ; jugulaire interne dans la gaine carotidienne."
+          },
+          neurovascular: {
+            es: "Drenaje hacia aurícula derecha; confluencia yugulosubclavia (ángulo venoso) donde desemboca el conducto torácico a la izquierda.",
+            en: "Drains to right atrium; subclavian-jugular junction receives thoracic duct on the left.",
+            fr: "Abouchement à l'atrium droit ; confluent jugulo-subclavier gauche recevant le canal thoracique."
+          },
+          action: {
+            es: "Retorno venoso de baja presión y alta capacitancia desde porción supradiafragmática del cuerpo.",
+            en: "Low-pressure, high-compliance venous return from supradiaphragmatic body regions.",
+            fr: "Retour veineux de la région sus-diaphragmatique."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: La ingurgitación yugular (IUG) con cabecera a 30–45° orienta sobre presión venosa central elevada, insuficiencia cardiaca derecha o taponamiento.",
+            en: "Clinical/Nursing: Jugular venous distension (JVD) with head elevated 30–45° suggests elevated central venous pressure, right heart failure, or tamponade.",
+            fr: "Clinique/Soins : La turgescence jugulaire (à 30–45°) oriente vers une élévation de la PVC ou une insuffisance cardiaque droite."
+          }
+        },
+        {
+          id: "c_femoral_saphenous",
+          colorId: "#000018",
+          layer: "cardiovascular",
+          pinCode: "C6",
+          focus: { x: -34, y: 132, scale: 1.95 },
+          latin: "Vasa femoralia et Vena saphena magna",
+          name: {
+            es: "Vasos Femorales y Vena Safena Magna",
+            en: "Femoral Vessels & Great Saphenous Vein",
+            fr: "Vaisseaux Fémoraux et Grande Veine Saphène"
+          },
+          region: { es: "Muslo y Miembro Inferior", en: "Thigh & Lower Limb", fr: "Cuisse et Membre Inférieur" },
+          overview: {
+            es: "Arteria/vena femorales en compartimento anterior del muslo y vena safena magna (vena superficial más larga, medial en tobillo/pierna).",
+            en: "Femoral artery/vein in anterior thigh and great saphenous vein (longest superficial vein, coursing medial to ankle/leg).",
+            fr: "Vaisseaux fémoraux et grande veine saphène (réseau veineux superficiel médial)."
+          },
+          relations: {
+            es: "La vena safena magna asciende anterior al maléolo medial y medial en rodilla/muslo hasta el cayado safenofemoral.",
+            en: "Great saphenous vein ascends anterior to medial malleolus and medial to knee/thigh to saphenofemoral junction.",
+            fr: "Passe en avant de la malléole médiale et monte à la face médiale du membre inférieur."
+          },
+          neurovascular: {
+            es: "Acompañada por nervio safeno; sistema venoso profundo (femoropoplíteo) conectado mediante venas perforantes.",
+            en: "Accompanied by saphenous nerve; deep venous system communicates via perforating veins.",
+            fr: "Accompagnée du nerf saphène ; anastomoses avec le réseau veineux profond."
+          },
+          action: {
+            es: "Irrigación y retorno venoso del miembro inferior asistido por bomba muscular de la pantorrilla y válvulas venosas.",
+            en: "Lower limb perfusion and venous return aided by calf muscle pump and venous valves.",
+            fr: "Irrigation et retour veineux du membre inférieur (pompe musculaire du mollet)."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: Inspeccionar miembros inferiores en busca de edema asimétrico, calor, eritema o cordón venoso (riesgo de trombosis venosa profunda / insuficiencia venosa).",
+            en: "Clinical/Nursing: Inspect lower extremities for asymmetric edema, warmth, erythema, or tenderness (evaluate for DVT or chronic venous insufficiency).",
+            fr: "Clinique/Soins : Surveiller œdème unilatéral, chaleur ou douleur du mollet (risque de thrombose veineuse profonde)."
+          }
+        },
+
+        // --- 3. MUSCULAR PROFUNDO (25..28) ---
+        {
+          id: "dm_infraspinatus_teres",
+          colorId: "#000019",
+          layer: "deep-muscle",
+          pinCode: "MP1",
+          focus: { x: 64, y: -92, scale: 2.05 },
+          latin: "Musculi rotatorii cuffi (Infraspinatus et Teres minor)",
+          name: {
+            es: "Manguito Rotador Profundo (Infraespinoso y Redondo Menor)",
+            en: "Deep Rotator Cuff (Infraspinatus & Teres Minor)",
+            fr: "Coiffe des Rotateurs Profonde (Infra-épineux et Petit Rond)"
+          },
+          region: { es: "Cara Posterior Escapular y Hombro", en: "Posterior Scapula & Shoulder", fr: "Face Postérieure de la Scapula et Épaule" },
+          overview: {
+            es: "Estabilizadores profundos de la articulación glenohumeral que centran la cabeza humeral sobre la cavidad glenoidea.",
+            en: "Deep glenohumeral stabilizers centering the humeral head within the glenoid fossa.",
+            fr: "Stabilisateurs profonds de l'articulation gléno-humérale."
+          },
+          relations: {
+            es: "Fosa infraespinosa y borde lateral escapular hacia tubérculo mayor del húmero; profundos al deltoides y trapecio.",
+            en: "Infraspinous fossa and lateral scapular border to greater tubercle of humerus; deep to deltoid and trapezius.",
+            fr: "Fosse infra-épineuse et bord latéral de la scapula vers le tubercule majeur."
+          },
+          neurovascular: {
+            es: "Infraespinoso: nervio supraescapular (C5–C6). Redondo menor: nervio axilar (C5–C6).",
+            en: "Infraspinatus: suprascapular nerve (C5–C6). Teres minor: axillary nerve (C5–C6).",
+            fr: "Infra-épineux : nerf suprascapulaire (C5–C6). Petit rond : nerf axillaire (C5–C6)."
+          },
+          action: {
+            es: "Rotación lateral del húmero y compresión estabilizadora dinámica del hombro.",
+            en: "Lateral rotation of humerus and dynamic glenohumeral joint compression/stability.",
+            fr: "Rotation latérale de l'humérus et coaptation de l'épaule."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: La tendinopatía o rotura del manguito rotador produce dolor al abducir/rotar el hombro y debilidad en rehabilitación post-inmovilización.",
+            en: "Clinical/Nursing: Rotator cuff tendinopathy or tear causes pain with abduction/external rotation; guide progressive ROM exercises without pain.",
+            fr: "Clinique/Soins : Douleur à l'abduction/rotation latérale en cas d'atteinte de la coiffe ; rééducation progressive."
+          }
+        },
+        {
+          id: "dm_iliopsoas",
+          colorId: "#00001a",
+          layer: "deep-muscle",
+          pinCode: "MP2",
+          focus: { x: 16, y: 66, scale: 2.0 },
+          latin: "Musculus iliopsoas (Psoas major et Iliacus)",
+          name: {
+            es: "Músculo Iliopsoas (Psoas Mayor e Ilíaco)",
+            en: "Iliopsoas Muscle (Psoas Major & Iliacus)",
+            fr: "Muscle Ilio-Psoas (Grand Psoas et Iliaque)"
+          },
+          region: { es: "Pared Abdominal Posterior y Región Coxofemoral", en: "Posterior Abdominal Wall & Hip", fr: "Paroi Abdominale Postérieure et Hanche" },
+          overview: {
+            es: "Potente flexor profundo de la cadera formado por el psoas mayor (vértebras T12–L5) y el ilíaco (fosa ilíaca).",
+            en: "Powerful deep hip flexor formed by psoas major (T12–L5 vertebrae) and iliacus (iliac fossa).",
+            fr: "Puissant fléchisseur de hanche formé du grand psoas (T12–L5) et de l'iliaque."
+          },
+          relations: {
+            es: "Desciende por retroperitoneo y fosa ilíaca hasta insertarse en el trocánter menor del fémur.",
+            en: "Descends across retroperitoneum and iliac fossa to insert on lesser trochanter of femur.",
+            fr: "Descend jusqu'au petit trochanter du fémur."
+          },
+          neurovascular: {
+            es: "Ramos anteriores lumbares L1–L3 y nervio femoral (L2–L4); arterias lumbares e iliolumbar.",
+            en: "L1–L3 lumbar anterior rami and femoral nerve (L2–L4); lumbar and iliolumbar arteries.",
+            fr: "Rameaux lombaires L1–L3 et nerf fémoral (L2–L4)."
+          },
+          action: {
+            es: "Flexión de la cadera (elevación del muslo) y estabilización lumbopélvica.",
+            en: "Hip flexion (thigh elevation) and lumbopelvic stabilization.",
+            fr: "Flexion de hanche et stabilisation lombo-pelvienne."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: El signo del psoas (dolor al extender la cadera derecha o elevar el muslo contra resistencia) orienta irritación retroperitoneal/apendicular.",
+            en: "Clinical/Nursing: Psoas sign (pain with right hip extension or resisted flexion) suggests retroperitoneal or appendiceal irritation.",
+            fr: "Clinique/Soins : Le signe du psoas oriente vers une irritation rétropéritonéale ou appendiculaire."
+          }
+        },
+        {
+          id: "dm_pronator_forearm",
+          colorId: "#00001b",
+          layer: "deep-muscle",
+          pinCode: "MP3",
+          focus: { x: -86, y: 12, scale: 2.0 },
+          latin: "Musculus pronator teres et Flexores profundi",
+          name: {
+            es: "Pronador Redondo y Flexores Profundos del Antebrazo",
+            en: "Pronator Teres & Deep Forearm Flexors",
+            fr: "Rond Pronateur et Fléchisseurs Profonds de l'Avant-bras"
+          },
+          region: { es: "Compartimento Anterior del Antebrazo", en: "Anterior Compartment of Forearm", fr: "Loge Antérieure de l'Avant-bras" },
+          overview: {
+            es: "Plano muscular profundo/intermedio anterior que prona el antebrazo y flexiona falanges medias y distales.",
+            en: "Anterior forearm muscles pronating the forearm and flexing middle and distal phalanges.",
+            fr: "Muscles de la loge antérieure assurant la pronation et la flexion des doigts."
+          },
+          relations: {
+            es: "Desde epicóndilo medial humeral y caras anteriores de radio/ulna hacia radio y falanges.",
+            en: "From medial humeral epicondyle and anterior radius/ulna toward radius and phalanges.",
+            fr: "De l'épicondyle médial, radius et ulna vers les phalanges."
+          },
+          neurovascular: {
+            es: "Nervio mediano y ramo interóseo anterior; arterias ulnar, radial e interósea anterior.",
+            en: "Median nerve and anterior interosseous branch; ulnar, radial, and anterior interosseous arteries.",
+            fr: "Nerf médian (dont rameau interosseux antérieur) ; artères ulnaire et radiale."
+          },
+          action: {
+            es: "Pronación radioulnar y flexión digital necesaria para prensión firme.",
+            en: "Radioulnar pronation and finger flexion required for firm grip.",
+            fr: "Pronation et flexion des doigts."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: Vigilar dolor desproporcionado a la extensión pasiva de dedos y parestesias tras yesos/vendajes compresivos (prevención de síndrome compartimental).",
+            en: "Clinical/Nursing: Watch for pain out of proportion or pain with passive finger stretch under casts/dressings (compartment syndrome vigilance).",
+            fr: "Clinique/Soins : Surveiller douleur à l'extension passive des doigts sous plâtre (risque de syndrome des loges)."
+          }
+        },
+        {
+          id: "dm_tibialis_anterior",
+          colorId: "#00001c",
+          layer: "deep-muscle",
+          pinCode: "MP4",
+          focus: { x: -42, y: 184, scale: 2.0 },
+          latin: "Musculus tibialis anterior",
+          name: {
+            es: "Músculo Tibial Anterior (Compartimento Anterior Pierna)",
+            en: "Tibialis Anterior Muscle (Anterior Leg)",
+            fr: "Muscle Tibial Antérieur (Loge Antérieure de la Jambe)"
+          },
+          region: { es: "Compartimento Anterior de la Pierna", en: "Anterior Compartment of Leg", fr: "Loge Antérieure de la Jambe" },
+          overview: {
+            es: "Músculo superficial/profundo lateral a la cresta tibial que realiza dorsiflexión e inversión del pie.",
+            en: "Muscle lateral to tibial crest performing ankle dorsiflexion and foot inversion.",
+            fr: "Muscle latéral à la crête tibiale assurant la dorsiflexion et l'inversion du pied."
+          },
+          relations: {
+            es: "Cóndilo lateral y mitad superior de cara lateral de tibia hasta cuneiforme medial y 1.er metatarsiano.",
+            en: "Lateral condyle and upper lateral tibial shaft to medial cuneiform and first metatarsal.",
+            fr: "Condyle latéral et face latérale du tibia vers le cunéiforme médial et le 1er métatarsien."
+          },
+          neurovascular: {
+            es: "Nervio fibular profundo (L4–L5); arteria tibial anterior.",
+            en: "Deep fibular nerve (L4–L5); anterior tibial artery.",
+            fr: "Nerf fibulaire profond (L4–L5) ; artère tibiale antérieure."
+          },
+          action: {
+            es: "Dorsiflexión del tobillo (evita arrastrar el pie en la fase de balanceo) e inversión podálica.",
+            en: "Ankle dorsiflexion (clears foot during swing phase) and foot inversion.",
+            fr: "Dorsiflexion de la cheville et inversion du pied."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: La debilidad del tibial anterior provoca caída del pie y riesgo de tropiezos; evaluar marcha y dorsiflexión en lesiones L4–L5 o fibulares.",
+            en: "Clinical/Nursing: Tibialis anterior weakness causes foot drop and fall risk; assess dorsiflexion strength and gait safety in L4–L5/fibular lesions.",
+            fr: "Clinique/Soins : Le déficit du tibial antérieur favorise le steppage et le risque de chute."
+          }
+        },
+
+        // --- 2. MUSCULAR SUPERFICIAL (29..33) ---
+        {
+          id: "sm_deltoid",
+          colorId: "#00001d",
+          layer: "superficial-muscle",
+          pinCode: "MS1",
+          focus: { x: -74, y: -86, scale: 2.1 },
+          latin: "Musculus deltoideus",
+          name: {
+            es: "Músculo Deltoides (Fibras Claviculares, Acromiales y Espinales)",
+            en: "Deltoid Muscle (Clavicular, Acromial & Spinal Parts)",
+            fr: "Muscle Deltoïde (Faisceaux Claviculaire, Acromial et Spinal)"
+          },
+          region: { es: "Región Deltoidea / Hombro", en: "Deltoid Region / Shoulder", fr: "Région Deltoïdienne / Épaule" },
+          overview: {
+            es: "Músculo multipennado que redondea el contorno del hombro; porción acromial abduce el brazo tras los primeros 15°.",
+            en: "Multipennate muscle contouring shoulder; acromial fibers abduct arm beyond initial 15°.",
+            fr: "Muscle galbant l'épaule ; le faisceau acromial réalise l'abduction au-delà de 15°."
+          },
+          relations: {
+            es: "Tercio lateral de clavícula, acromion y espina escapular hacia tuberosidad deltoidea humeral.",
+            en: "Lateral clavicle, acromion, and scapular spine to deltoid tuberosity of humerus.",
+            fr: "Clavicule, acromion et épine scapulaire vers la tubérosité deltoïdienne."
+          },
+          neurovascular: {
+            es: "Nervio axilar (C5–C6); arteria circunfleja humeral posterior.",
+            en: "Axillary nerve (C5–C6); posterior circumflex humeral artery.",
+            fr: "Nerf axillaire (C5–C6) ; artère circonflexe humérale postérieure."
+          },
+          action: {
+            es: "Abducción del brazo, flexión/rotación medial (fibras anteriores) y extensión/rotación lateral (posteriores).",
+            en: "Arm abduction, anterior flexion/medial rotation, and posterior extension/lateral rotation.",
+            fr: "Abduction, flexion/rotation médiale (antérieur) et extension/rotation latérale (postérieur)."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: Sitio habitual de inyección intramuscular en adultos: centro del deltoides, ~2–3 traveses de dedo bajo el acromion (evitando nervio axilar y bolsa subacromial).",
+            en: "Clinical/Nursing: Common adult IM injection site: central deltoid ~2–3 fingerbreadths below acromion, avoiding axillary nerve and subacromial bursa.",
+            fr: "Clinique/Soins : Injection IM deltoïdienne à ~2–3 travers de doigt sous l'acromion, en évitant le nerf axillaire."
+          }
+        },
+        {
+          id: "sm_pectoralis_biceps",
+          colorId: "#00001e",
+          layer: "superficial-muscle",
+          pinCode: "MS2",
+          focus: { x: -34, y: -74, scale: 1.95 },
+          latin: "Musculus pectoralis major et Musculus biceps brachii",
+          name: {
+            es: "Pectoral Mayor y Bíceps Braquial",
+            en: "Pectoralis Major & Biceps Brachii",
+            fr: "Grand Pectoral et Biceps Brachial"
+          },
+          region: { es: "Tórax Anterior y Compartimento Anterior del Brazo", en: "Anterior Thorax & Anterior Arm", fr: "Thorax Antérieur et Loge Antérieure du Bras" },
+          overview: {
+            es: "Pectoral mayor aduce/rota medialmente el húmero; bíceps braquial (cabezas larga y corta) supina el antebrazo y flexiona el codo.",
+            en: "Pectoralis major adducts/medially rotates humerus; biceps brachii (long & short heads) supinates forearm and flexes elbow.",
+            fr: "Grand pectoral (adduction/rotation médiale) et biceps brachial (supination et flexion du coude)."
+          },
+          relations: {
+            es: "Pectoral mayor forma el pliegue axilar anterior; bíceps se inserta en tuberosidad radial y aponeurosis bicipital.",
+            en: "Pectoralis major forms anterior axillary fold; biceps inserts onto radial tuberosity and bicipital aponeurosis.",
+            fr: "Grand pectoral formant le pilier antérieur de l'aisselle ; biceps inséré sur le radius."
+          },
+          neurovascular: {
+            es: "Pectoral mayor: nervios pectorales lateral y medial. Bíceps braquial: nervio musculocutáneo (C5–C6).",
+            en: "Pectoralis major: lateral and medial pectoral nerves. Biceps brachii: musculocutaneous nerve (C5–C6).",
+            fr: "Grand pectoral : nerfs pectoraux. Biceps brachial : nerf musculo-cutané (C5–C6)."
+          },
+          action: {
+            es: "Aducción, flexión y rotación medial del húmero; supinación potente y flexión del antebrazo.",
+            en: "Humeral adduction, flexion, and medial rotation; forearm supination and elbow flexion.",
+            fr: "Adduction/rotation médiale de l'humérus ; supination et flexion du coude."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: El reflejo bicipital evalúa el segmento C5–C6/nervio musculocutáneo; la supinación es más potente cuando el codo está flexionado a 90°.",
+            en: "Clinical/Nursing: Biceps reflex tests C5–C6/musculocutaneous nerve; supination power peaks with elbow flexed at 90°.",
+            fr: "Clinique/Soins : Le réflexe bicipital explore C5–C6 ; la supination est maximale coude à 90°."
+          }
+        },
+        {
+          id: "sm_rectus_abdominis",
+          colorId: "#00001f",
+          layer: "superficial-muscle",
+          pinCode: "MS3",
+          focus: { x: 0, y: 24, scale: 2.0 },
+          latin: "Musculus rectus abdominis",
+          name: {
+            es: "Músculo Recto del Abdomen y Vaina de los Rectos",
+            en: "Rectus Abdominis Muscle & Rectus Sheath",
+            fr: "Muscle Droit de l'Abdomen et Gaine des Droits"
+          },
+          region: { es: "Pared Abdominal Anterior", en: "Anterior Abdominal Wall", fr: "Paroi Abdominale Antérieure" },
+          overview: {
+            es: "Músculo par vertical dividido por intersecciones tendinosas y línea alba, envuelto en la vaina aponeurótica de los rectos.",
+            en: "Paired vertical muscle segmented by tendinous intersections and linea alba within the aponeurotic rectus sheath.",
+            fr: "Muscle pair vertical interrompu par des intersections tendineuses de part et d'autre de la ligne blanche."
+          },
+          relations: {
+            es: "Desde sínfisis y cresta del pubis hasta cartílagos costales 5.ª–7.ª y proceso xifoides.",
+            en: "From pubic symphysis/crest to 5th–7th costal cartilages and xiphoid process.",
+            fr: "De la symphyse/crête pubienne aux cartilages costaux 5 à 7 et processus xiphoïde."
+          },
+          neurovascular: {
+            es: "Nervios toracoabdominales (T7–T11); arterias epigástricas superior e inferior.",
+            en: "Thoracoabdominal nerves (T7–T11); superior and inferior epigastric arteries.",
+            fr: "Nerfs thoraco-abdominaux (T7–T11) ; artères épigastriques supérieure et inférieure."
+          },
+          action: {
+            es: "Flexión del tronco, aumento de presión intraabdominal (tos, defecación, parto) y control postural.",
+            en: "Trunk flexion, intra-abdominal pressure rise (cough, defecation, childbirth), and posture control.",
+            fr: "Flexion du tronc et augmentation de la pression intra-abdominale."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: La pared abdominal anterior (lejos de cicatrices, ombligo y rebordes óseos) es sitio habitual de inyección subcutánea (insulinas, heparinas de bajo peso molecular).",
+            en: "Clinical/Nursing: Anterior abdomen (away from umbilicus, scars, and bony margins) is a prime site for subcutaneous injections (insulin, LMWH) with rotation.",
+            fr: "Clinique/Soins : Paroi abdominale antérieure (hors zone péri-ombilicale et cicatrices) pour injections sous-cutanées."
+          }
+        },
+        {
+          id: "sm_quadriceps_femoris",
+          colorId: "#000020",
+          layer: "superficial-muscle",
+          pinCode: "MS4",
+          focus: { x: -42, y: 146, scale: 1.95 },
+          latin: "Musculus quadriceps femoris",
+          name: {
+            es: "Cuádriceps Femoral (Recto Femoral y Vastos)",
+            en: "Quadriceps Femoris (Rectus Femoris & Vasti)",
+            fr: "Quadriceps Fémoral (Droit Fémoral et Vastes)"
+          },
+          region: { es: "Compartimento Anterior del Muslo", en: "Anterior Compartment of Thigh", fr: "Loge Antérieure de la Cuisse" },
+          overview: {
+            es: "Mayor masa muscular del cuerpo, integrada por recto femoral (biarticular) y vastos lateral, medial e intermedio.",
+            en: "Largest muscle group in body, comprising biarticular rectus femoris plus vastus lateralis, medialis, and intermedius.",
+            fr: "Groupe musculaire volumineux composé du droit fémoral et des vastes latéral, médial et intermédiaire."
+          },
+          relations: {
+            es: "Converge en el tendón del cuádriceps sobre la rótula y continúa como ligamento rotuliano hacia la tibia.",
+            en: "Converges into quadriceps tendon over patella and continues as patellar ligament to tibial tuberosity.",
+            fr: "S'insère via le tendon quadricipital, la patella et le ligament patellaire sur le tibia."
+          },
+          neurovascular: {
+            es: "Nervio femoral (L2–L4); arterias femoral y femoral profunda.",
+            en: "Femoral nerve (L2–L4); femoral and deep femoral arteries.",
+            fr: "Nerf fémoral (L2–L4) ; artères fémorale et fémorale profonde."
+          },
+          action: {
+            es: "Extensión potente de la rodilla (bipedestación, subida de escaleras, salto) y flexión de cadera (recto femoral).",
+            en: "Powerful knee extension (standing, stair climbing, jumping) and hip flexion (rectus femoris).",
+            fr: "Extension puissante du genou et flexion de hanche (droit fémoral)."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: El vasto lateral es un sitio clásico de inyección intramuscular (tercio medio anterolateral del muslo) por su amplia masa y distancia a grandes vasos/nervio ciático.",
+            en: "Clinical/Nursing: Vastus lateralis is a classic IM site (middle third anterolateral thigh) due to generous muscle mass and distance from major vessels/sciatic nerve.",
+            fr: "Clinique/Soins : Le vaste latéral est un site IM fiable (tiers moyen antéro-latéral de la cuisse)."
+          }
+        },
+        {
+          id: "sm_gastrocnemius",
+          colorId: "#000021",
+          layer: "superficial-muscle",
+          pinCode: "MS5",
+          focus: { x: 42, y: 186, scale: 2.0 },
+          latin: "Musculus gastrocnemius",
+          name: {
+            es: "Músculo Gastrocnemio (Cabezas Medial y Lateral)",
+            en: "Gastrocnemius Muscle (Medial & Lateral Heads)",
+            fr: "Muscle Gastrocnémien (Chefs Médial et Latéral)"
+          },
+          region: { es: "Compartimento Posterior de la Pierna", en: "Posterior Compartment of Leg", fr: "Loge Postérieure de la Jambe" },
+          overview: {
+            es: "Músculo biarticular superficial de la pantorrilla que se une al sóleo en el tendón calcáneo (de Aquiles).",
+            en: "Biarticular superficial calf muscle joining soleus into calcaneal (Achilles) tendon.",
+            fr: "Muscle superficiel du mollet rejoignant le soléaire pour former le tendon calcanéen."
+          },
+          relations: {
+            es: "Cabezas medial y lateral desde cóndilos femorales hacia el calcáneo vía tendón calcáneo.",
+            en: "Medial and lateral heads from femoral condyles to calcaneus via calcaneal tendon.",
+            fr: "Des condyles fémoraux au calcanéus via le tendon calcanéen."
+          },
+          neurovascular: {
+            es: "Nervio tibial (S1–S2); arteria tibial posterior y surales.",
+            en: "Tibial nerve (S1–S2); posterior tibial and sural arteries.",
+            fr: "Nerf tibial (S1–S2) ; artère tibiale postérieure et surales."
+          },
+          action: {
+            es: "Flexión plantar del tobillo (propulsión en marcha/carrera) y asistencia en flexión de rodilla.",
+            en: "Ankle plantarflexion (propulsion in walking/running) and assistance in knee flexion.",
+            fr: "Flexion plantaire de la cheville et participation à la flexion du genou."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: El reflejo aquíleo evalúa el segmento S1–S2/nervio tibial; la contracción de la pantorrilla actúa como bomba venosa clave en el retorno del miembro inferior.",
+            en: "Clinical/Nursing: Achilles reflex tests S1–S2/tibial nerve; calf contraction acts as a key venous pump aiding lower extremity return.",
+            fr: "Clinique/Soins : Le réflexe calcanéen explore S1–S2 ; la contraction du mollet favorise le retour veineux."
+          }
+        },
+
+        // --- 1. EPIDERMIS / DERMIS / DERMATOMAS (34..36) ---
+        {
+          id: "i_cervical_brachial_dermatome",
+          colorId: "#000022",
+          layer: "integumentary",
+          pinCode: "D1",
+          focus: { x: -72, y: -64, scale: 1.9 },
+          latin: "Dermatomata cervicalia et thoracica superiora (C5–T2)",
+          name: {
+            es: "Dermatomas Cervicobraquiales y Torácicos Superiores (C5–T2)",
+            en: "Cervicobrachial & Upper Thoracic Dermatomes (C5–T2)",
+            fr: "Dermatomes Cervico-Brachiaux et Thoraciques Supérieurs (C5–T2)"
+          },
+          region: { es: "Superficie Cutánea de Hombro, Brazo y Tórax Superior", en: "Cutaneous Shoulder, Arm & Upper Thorax", fr: "Revêtement Cutané Épaule, Bras et Thorax Supérieur" },
+          overview: {
+            es: "Territorio cutáneo inervado por raíces sensitivas espinales C5–T2 (C5 hombro lateral, C6 pulgar/antebrazo radial, C8–T1 cara medial).",
+            en: "Cutaneous territory supplied by C5–T2 spinal sensory roots (C5 lateral shoulder, C6 thumb/radial forearm, C8–T1 medial limb).",
+            fr: "Territoire cutané des racines sensitives C5–T2 (C5 épaule, C6 pouce, C8–T1 bord médial)."
+          },
+          relations: {
+            es: "Epidermis avascular nutrida por difusión desde plexos vasculares dérmicos.",
+            en: "Avascular epidermis nourished by diffusion from dermal vascular plexuses.",
+            fr: "Épiderme nourri par diffusion depuis les plexus vasculaires du derme."
+          },
+          neurovascular: {
+            es: "Ramos cutáneos de plexo braquial e intercostales superiores (T1–T2); plexos subpapilar y reticular.",
+            en: "Cutaneous branches of brachial plexus and upper intercostals (T1–T2); subpapillary/reticular dermal plexuses.",
+            fr: "Branches sensitives du plexus brachial et nerfs intercostaux supérieurs."
+          },
+          action: {
+            es: "Barrera física frente a patógenos/deshidratación, termorregulación cutánea y percepción táctil/térmica/nociceptiva.",
+            en: "Physical barrier against pathogens/dehydration, thermoregulation, and tactile/thermal/nociceptive perception.",
+            fr: "Barrière cutanée, thermorégulation et sensibilité somatique."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: En exploración neurológica o dolor referido cardiaco/radicular, mapear sensibilidad superficial en dermatomas C5–T2 ayuda a localizar el nivel segmentario.",
+            en: "Clinical/Nursing: Mapping pinprick/light touch across C5–T2 dermatomes helps localize radicular levels or recognize referred sensory patterns.",
+            fr: "Clinique/Soins : L'examen de la sensibilité cutanée sur les dermatomes C5–T2 aide à localiser l'atteinte radiculaire."
+          }
+        },
+        {
+          id: "i_thoracoabdominal_dermatome",
+          colorId: "#000023",
+          layer: "integumentary",
+          pinCode: "D2",
+          focus: { x: 0, y: 12, scale: 1.95 },
+          latin: "Dermatomata thoracoabdominalia (T4–T12)",
+          name: {
+            es: "Dermatomas Toracoabdominales y Nivel Umbilical (T4–T12)",
+            en: "Thoracoabdominal Dermatomes & Umbilical Level (T4–T12)",
+            fr: "Dermatomes Thoraco-Abdominaux et Repère Ombilical (T4–T12)"
+          },
+          region: { es: "Piel de Tórax Inferior y Abdomen", en: "Lower Thoracic & Abdominal Skin", fr: "Peau Thoraco-Abdominale" },
+          overview: {
+            es: "Franjas cutáneas segmentarias del tronco: T4 cerca de línea mamilar, T7–T9 epigastrio, T10 alrededor del ombligo, T12 suprapúbico.",
+            en: "Segmental trunk skin bands: T4 near nipple line, T7–T9 epigastrium, T10 at umbilicus, T12 suprapubic.",
+            fr: "Métamères cutanés du tronc : T4 (mamelon), T10 (ombilic), T12 (sus-pubien)."
+          },
+          relations: {
+            es: "Dermis rica en glándulas sudoríparas ecrinas, folículos pilosos y terminaciones nerviosas libres/corpúsculos.",
+            en: "Dermis rich in eccrine sweat glands, hair follicles, and sensory mechanoreceptors/nociceptors.",
+            fr: "Derme contenant glandes sudoripares et récepteurs sensoriels."
+          },
+          neurovascular: {
+            es: "Ramos cutáneos anteriores y laterales de nervios intercostales y toracoabdominales (T4–T12).",
+            en: "Anterior and lateral cutaneous branches of intercostal and thoracoabdominal nerves (T4–T12).",
+            fr: "Branches cutanées antérieures et latérales des nerfs intercostaux et thoraco-abdominaux."
+          },
+          action: {
+            es: "Sensibilidad segmentaria del tronco, sudoración termorreguladora y reflejos cutáneos abdominales.",
+            en: "Trunk segmental sensation, thermoregulatory sweating, and superficial abdominal reflexes.",
+            fr: "Sensibilité segmentaire du tronc, sudation et réflexes cutanés abdominaux."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: El dermatoma T10 corresponde al ombligo; evaluar nivel sensitivo y turgor/integridad cutánea orienta en bloqueos anestésicos y valoración de perfusión.",
+            en: "Clinical/Nursing: T10 corresponds to the umbilicus; assessing sensory level and skin turgor/integrity supports block evaluation and hydration checks.",
+            fr: "Clinique/Soins : Le dermatome T10 correspond à l'ombilic ; utile pour vérifier le niveau sensitif et l'état cutané."
+          }
+        },
+        {
+          id: "i_lumbosacral_dermatome",
+          colorId: "#000024",
+          layer: "integumentary",
+          pinCode: "D3",
+          focus: { x: -38, y: 158, scale: 1.9 },
+          latin: "Dermatomata lumbosacralia (L1–S2)",
+          name: {
+            es: "Dermatomas Lumbosacros del Miembro Inferior (L1–S2)",
+            en: "Lumbosacral Lower Limb Dermatomes (L1–S2)",
+            fr: "Dermatomes Lombo-Sacrés du Membre Inférieur (L1–S2)"
+          },
+          region: { es: "Superficie Cutánea de Muslo, Pierna y Pie", en: "Cutaneous Thigh, Leg & Foot", fr: "Revêtement Cutané Cuisse, Jambe et Pied" },
+          overview: {
+            es: "Distribución sensitiva de raíces lumbosacras en miembro inferior (L2–L3 muslo anterior, L4 cara medial de pierna, L5 dorso del pie/hallux, S1 borde lateral/planta).",
+            en: "Lower limb dermatomal map (L2–L3 anterior thigh, L4 medial leg, L5 dorsum of foot/great toe, S1 lateral foot/sole).",
+            fr: "Territoires sensitifs lombo-sacrés (L4 face médiale jambe, L5 dos du pied/hallux, S1 bord latéral)."
+          },
+          relations: {
+            es: "Incluye piel sobre zonas de apoyo y prominencias óseas expuestas a fricción o presión.",
+            en: "Includes skin overlying weight-bearing areas and bony prominences exposed to pressure or shear.",
+            fr: "Inclut la peau des zones d'appui et des saillies osseuses."
+          },
+          neurovascular: {
+            es: "Ramos cutáneos de plexos lumbar y sacro (genitofemoral, femorocutáneo lateral, safeno, fibular, sural).",
+            en: "Cutaneous branches of lumbar and sacral plexuses (genitofemoral, lateral femoral cutaneous, saphenous, fibular, sural).",
+            fr: "Branches sensitives des plexus lombaire et sacré (saphène, fibulaire, sural)."
+          },
+          action: {
+            es: "Sensibilidad protectora de marcha/apoyo, termorregulación y barrera tisular periférica.",
+            en: "Protective sensation during weight-bearing, thermoregulation, and peripheral tissue barrier.",
+            fr: "Sensibilité protectrice à l'appui, thermorégulation et protection cutanée."
+          },
+          clinicalPearl: {
+            es: "Clínica/Enfermería: Inspeccionar diariamente piel de talones, maléolos y sacro en pacientes encamados o con neuropatía sensitiva para prevenir lesiones por presión y úlceras.",
+            en: "Clinical/Nursing: Daily skin inspection of heels, malleoli, and sacrum in immobilized or sensory-impaired patients prevents pressure injuries.",
+            fr: "Clinique/Soins : Inspection cutanée quotidienne des talons, malléoles et sacrum pour prévenir les escarres."
+          }
+        }
+      ];
+
+      /* -----------------------------------------------------------------------
+         DICCIONARIO TRILINGÜE (ES / EN / FR)
+         ----------------------------------------------------------------------- */
+      const I18N = {
+        es: {
+          appTitle: "Atlas Clínico de Anatomía 2D Multi-Canvas",
+          appSubtitle: "36 Estructuras · Terminologia Anatomica · Zero-Deps · AGPL-3.0-or-later",
+          lightMode: "Modo Claro",
+          darkMode: "Modo Oscuro",
+          dissectionOff: "Disección: OFF",
+          dissectionOn: "Disección: ON",
+          pinsOn: "Pins: ON",
+          pinsOff: "Pins: OFF",
+          quizOff: "Quiz: OFF",
+          quizOn: "Quiz: ON",
+          resetView: "Reiniciar Vista",
+          layersTitle: "Capas y Búsqueda (7)",
+          searchPlaceholder: "Buscar estructura, TA o clínica...",
+          showAll: "Mostrar Todas",
+          clearDissection: "Salir Disección",
+          zoomLabel: "ZOOM",
+          coordLabel: "XY",
+          modeLabel: "MODO",
+          anchorLabel: "ANCLA",
+          modeExplore: "EXPLORACIÓN",
+          modeDissection: "DISECCIÓN",
+          hoverPrompt: "Arrastra para mover · Rueda para zoom · Doble clic = Disección centrada en estructura · Flechas = Pan",
+          tabInspector: "Dossier / Disección",
+          tabQuiz: "Quiz Práctico",
+          dissectionBanner: "Modo Disección activo: capas/estructuras no aisladas atenuadas al 10%.",
+          exploreBanner: "Clic para dossier clínico · Doble clic o clic derecho para aislar y enfocar.",
+          overviewLabel: "Descripción Anatómica",
+          relationsLabel: "Origen, Inserción y Relaciones",
+          neurovascularLabel: "Inervación e Irrigación / Drenaje",
+          actionLabel: "Acción / Función Fisiológica",
+          pearlLabel: "Perla Clínica y de Enfermería",
+          isolateBtn: "Aislar Estructura (Disección)",
+          unisolateBtn: "Restaurar Visibilidad Global",
+          quizPrompt: "Identifica la estructura señalada en el visor (clic en el lienzo/pin o elige opción):",
+          quizTargetPrefix: "Pin objetivo",
+          quizNextBtn: "Siguiente Pregunta",
+          quizCorrectMsg: "¡Correcto! Estructura identificada en el atlas.",
+          quizWrongMsg: "Respuesta distinta. Revisa el marcador y la capa anatómica correspondiente.",
+          statScore: "Aciertos",
+          statStreak: "Racha",
+          statAccuracy: "Precisión",
+          soloBtn: "Solo",
+          allBtn: "Todas"
+        },
+        en: {
+          appTitle: "2D Multi-Canvas Clinical Anatomy Atlas",
+          appSubtitle: "36 Structures · Terminologia Anatomica · Zero-Deps · AGPL-3.0-or-later",
+          lightMode: "Light Mode",
+          darkMode: "Dark Mode",
+          dissectionOff: "Dissection: OFF",
+          dissectionOn: "Dissection: ON",
+          pinsOn: "Pins: ON",
+          pinsOff: "Pins: OFF",
+          quizOff: "Quiz: OFF",
+          quizOn: "Quiz: ON",
+          resetView: "Reset View",
+          layersTitle: "Layers & Search (7)",
+          searchPlaceholder: "Search structure, TA, or clinical pearl...",
+          showAll: "Show All",
+          clearDissection: "Exit Dissection",
+          zoomLabel: "ZOOM",
+          coordLabel: "XY",
+          modeLabel: "MODE",
+          anchorLabel: "ANCHOR",
+          modeExplore: "EXPLORATION",
+          modeDissection: "DISSECTION",
+          hoverPrompt: "Drag to pan · Wheel to zoom · Double-click = Dissection centered on structure · Arrows = Pan",
+          tabInspector: "Dossier / Dissection",
+          tabQuiz: "Practical Quiz",
+          dissectionBanner: "Dissection mode active: non-isolated structures dimmed to 10%.",
+          exploreBanner: "Click for clinical dossier · Double-click or right-click to isolate and zoom.",
+          overviewLabel: "Anatomical Overview",
+          relationsLabel: "Origin, Insertion & Relations",
+          neurovascularLabel: "Innervation, Blood Supply & Drainage",
+          actionLabel: "Action / Physiological Function",
+          pearlLabel: "Clinical & Nursing Pearl",
+          isolateBtn: "Isolate Structure (Dissection)",
+          unisolateBtn: "Restore Global Visibility",
+          quizPrompt: "Identify the highlighted structure on the canvas (click canvas/pin or choose option):",
+          quizTargetPrefix: "Target pin",
+          quizNextBtn: "Next Question",
+          quizCorrectMsg: "Correct! Structure verified in the clinical atlas.",
+          quizWrongMsg: "Different structure. Inspect the pin marker and corresponding layer.",
+          statScore: "Score",
+          statStreak: "Streak",
+          statAccuracy: "Accuracy",
+          soloBtn: "Solo",
+          allBtn: "All"
+        },
+        fr: {
+          appTitle: "Atlas Clinique d'Anatomie 2D Multi-Canvas",
+          appSubtitle: "36 Structures · Terminologia Anatomica · Zero-Deps · AGPL-3.0-or-later",
+          lightMode: "Mode Clair",
+          darkMode: "Mode Sombre",
+          dissectionOff: "Dissection : OFF",
+          dissectionOn: "Dissection : ON",
+          pinsOn: "Repères : ON",
+          pinsOff: "Repères : OFF",
+          quizOff: "Quiz : OFF",
+          quizOn: "Quiz : ON",
+          resetView: "Réinitialiser Vue",
+          layersTitle: "Couches et Recherche (7)",
+          searchPlaceholder: "Rechercher structure, TA ou clinique...",
+          showAll: "Tout Afficher",
+          clearDissection: "Quitter Dissection",
+          zoomLabel: "ZOOM",
+          coordLabel: "XY",
+          modeLabel: "MODE",
+          anchorLabel: "ANCRE",
+          modeExplore: "EXPLORATION",
+          modeDissection: "DISSECTION",
+          hoverPrompt: "Glisser pour déplacer · Molette pour zoomer · Double-clic = Dissection centrée · Flèches = Pan",
+          tabInspector: "Dossier / Dissection",
+          tabQuiz: "Quiz Pratique",
+          dissectionBanner: "Mode Dissection actif : autres structures atténuées à 10 %.",
+          exploreBanner: "Clic pour dossier clinique · Double-clic ou clic droit pour isoler.",
+          overviewLabel: "Aperçu Anatomique",
+          relationsLabel: "Origine, Insertion et Rapports",
+          neurovascularLabel: "Innervation, Vascularisation et Drainage",
+          actionLabel: "Action / Fonction Physiologique",
+          pearlLabel: "Perle Clinique et Soins Infirmiers",
+          isolateBtn: "Isoler la Structure (Dissection)",
+          unisolateBtn: "Restaurer la Visibilité Globale",
+          quizPrompt: "Identifiez la structure ciblée sur le canevas (clic canevas/repère ou option) :",
+          quizTargetPrefix: "Repère cible",
+          quizNextBtn: "Question Suivante",
+          quizCorrectMsg: "Correct ! Structure identifiée dans l'atlas.",
+          quizWrongMsg: "Autre structure. Vérifiez le repère et la couche anatomique.",
+          statScore: "Score",
+          statStreak: "Série",
+          statAccuracy: "Précision",
+          soloBtn: "Solo",
+          allBtn: "Tous"
+        }
+      };
+
+      /* -----------------------------------------------------------------------
+         ESTADO CENTRAL
+         ----------------------------------------------------------------------- */
+      const state = {
+        lang: "es",
+        theme: "dark",
+        activeTab: "inspector", // "inspector" | "quiz"
+        selectedId: "c_heart_coronaries",
+        hoveredId: null,
+        isolatedId: null,
+        pinsVisible: true,
+        searchQuery: "",
+        viewport: {
+          scale: 1.0,
+          offsetX: 0,
+          offsetY: 0,
+          targetScale: null,
+          targetOffsetX: null,
+          targetOffsetY: null
+        },
+        layers: LAYERS_CONFIG.reduce((acc, cfg) => {
+          acc[cfg.id] = {
+            visible: cfg.defaultVisible,
+            opacity: cfg.defaultOpacity
+          };
+          return acc;
+        }, {}),
+        quiz: {
+          targetId: "c_heart_coronaries",
+          answeredId: null,
+          isCorrect: null,
+          score: 0,
+          streak: 0,
+          total: 0
+        }
+      };
+
+      /* -----------------------------------------------------------------------
+         REFERENCIAS DEL DOM Y CONTEXTOS CANVAS
+         ----------------------------------------------------------------------- */
+      const viewportContainer = document.getElementById("viewport-container");
+      const gridCanvas = document.getElementById("canvas-grid");
+      const interactionCanvas = document.getElementById("canvas-interaction");
+      const pickingCanvas = document.getElementById("canvas-picking");
+      const pickingCtx = pickingCanvas.getContext("2d", { willReadFrequently: true });
+      const pinsOverlay = document.getElementById("pins-overlay");
+
+      const layerContexts = {};
+      for (const cfg of LAYERS_CONFIG) {
+        const el = document.getElementById(cfg.canvasId);
+        layerContexts[cfg.id] = { canvas: el, ctx: el.getContext("2d") };
+      }
+
+      const hudZoomVal = document.getElementById("hud-zoom-val");
+      const hudCoordVal = document.getElementById("hud-coord-val");
+      const hudModeVal = document.getElementById("hud-mode-val");
+      const hudAnchorVal = document.getElementById("hud-anchor-val");
+      const hoverReadout = document.getElementById("hover-readout");
+      const inspectorBody = document.getElementById("inspector-body");
+      const quizScoreBadge = document.getElementById("quiz-score-badge");
+
+      const MIN_SCALE = 0.5;
+      const MAX_SCALE = 4.5;
+      const WORLD_BOUND_X = 240;
+      const WORLD_BOUND_Y = 260;
+
+      let canvasWidth = 800;
+      let canvasHeight = 600;
+      let dpr = 1;
+      let lastWheelTime = 0;
+
+      function drawStructureVector(ctx, structureId, isPickingPass, isDark) {
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        const item = ANATOMY_STRUCTURES.find((s) => s.id === structureId);
+        if (!item) {
+          ctx.restore();
+          return;
+        }
+
+        const pickColor = item.colorId;
+        const setStyle = (fillHex, strokeHex, lineW = 2) => {
+          ctx.fillStyle = isPickingPass ? pickColor : fillHex;
+          ctx.strokeStyle = isPickingPass ? pickColor : strokeHex;
+          ctx.lineWidth = isPickingPass ? Math.max(lineW, 6) : lineW;
+        };
+
+        switch (structureId) {
+          // --- ÓSEO ---
+          case "b_cranium_facial": {
+            setStyle(isDark ? "#e2e8f0" : "#475569", isDark ? "#94a3b8" : "#1e293b", 2.2);
+            ctx.beginPath();
+            ctx.ellipse(0, -186, 35, 42, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            if (!isPickingPass) {
+              // Órbitas y sutura coronal esquemática
+              ctx.strokeStyle = isDark ? "#475569" : "#cbd5e1";
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.arc(-13, -182, 8, 0, Math.PI * 2);
+              ctx.arc(13, -182, 8, 0, Math.PI * 2);
+              ctx.moveTo(-28, -196);
+              ctx.quadraticCurveTo(0, -214, 28, -196);
+              ctx.stroke();
+            }
+            // Mandíbula
+            setStyle(isDark ? "#cbd5e1" : "#64748b", isDark ? "#94a3b8" : "#1e293b", 6.5);
+            ctx.beginPath();
+            ctx.moveTo(-22, -158);
+            ctx.quadraticCurveTo(0, -135, 22, -158);
+            ctx.stroke();
+            break;
+          }
+          case "b_spine_ribs": {
+            setStyle(isDark ? "#e2e8f0" : "#475569", isDark ? "#94a3b8" : "#1e293b", 4);
+            // Columna cervical, torácica y lumbar
+            ctx.beginPath();
+            ctx.moveTo(0, -144);
+            ctx.lineTo(0, 56);
+            ctx.stroke();
+            // Vértebras segmentadas
+            ctx.lineWidth = isPickingPass ? 9 : 5;
+            for (let y = -134; y <= 46; y += 15) {
+              ctx.beginPath();
+              ctx.moveTo(-8, y);
+              ctx.lineTo(8, y);
+              ctx.stroke();
+            }
+            // Esternón y 8 pares costales visibles
+            ctx.lineWidth = isPickingPass ? 8 : 3.4;
+            ctx.beginPath();
+            ctx.moveTo(0, -108);
+            ctx.lineTo(0, -48);
+            ctx.stroke();
+            for (let i = 0; i < 8; i++) {
+              const ry = -104 + i * 7.5;
+              const rx = 24 + Math.sin((i / 7) * Math.PI) * 26;
+              ctx.beginPath();
+              ctx.moveTo(-3, ry);
+              ctx.quadraticCurveTo(-rx, ry + 3, -rx + 5, ry + 14);
+              ctx.moveTo(3, ry);
+              ctx.quadraticCurveTo(rx, ry + 3, rx - 5, ry + 14);
+              ctx.stroke();
+            }
+            break;
+          }
+          case "b_clavicle_scapula": {
+            setStyle(isDark ? "#f1f5f9" : "#334155", isDark ? "#94a3b8" : "#0f172a", 6);
+            // Clavículas en S suave
+            ctx.beginPath();
+            ctx.moveTo(-4, -114);
+            ctx.quadraticCurveTo(-36, -122, -68, -110);
+            ctx.moveTo(4, -114);
+            ctx.quadraticCurveTo(36, -122, 68, -110);
+            ctx.stroke();
+            // Contorno escapular posterior proyectado
+            setStyle(isDark ? "rgba(226,232,240,0.45)" : "rgba(71,85,105,0.35)", isDark ? "#cbd5e1" : "#334155", 2);
+            ctx.beginPath();
+            ctx.moveTo(-66, -106);
+            ctx.lineTo(-34, -104);
+            ctx.lineTo(-48, -62);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(66, -106);
+            ctx.lineTo(34, -104);
+            ctx.lineTo(48, -62);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case "b_humerus_forearm": {
+            setStyle(isDark ? "#e2e8f0" : "#475569", isDark ? "#94a3b8" : "#1e293b", 8.5);
+            // Húmero izquierdo y derecho
+            ctx.beginPath();
+            ctx.moveTo(-70, -104);
+            ctx.lineTo(-84, -22);
+            ctx.moveTo(70, -104);
+            ctx.lineTo(84, -22);
+            ctx.stroke();
+            // Radio y ulna antebrazo izquierdo y derecho
+            ctx.lineWidth = isPickingPass ? 9 : 4.5;
+            ctx.beginPath();
+            ctx.moveTo(-86, -18);
+            ctx.lineTo(-98, 56);
+            ctx.moveTo(-80, -18);
+            ctx.lineTo(-90, 56);
+            ctx.moveTo(86, -18);
+            ctx.lineTo(98, 56);
+            ctx.moveTo(80, -18);
+            ctx.lineTo(90, 56);
+            ctx.stroke();
+            break;
+          }
+          case "b_pelvis_sacrum": {
+            setStyle(isDark ? "#e2e8f0" : "#475569", isDark ? "#94a3b8" : "#1e293b", 2.2);
+            // Alas ilíacas y anillo pélvico
+            ctx.beginPath();
+            ctx.ellipse(-34, 76, 22, 18, -0.35, 0, Math.PI * 2);
+            ctx.ellipse(34, 76, 22, 18, 0.35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // Sacro y arco púbico
+            ctx.beginPath();
+            ctx.moveTo(-12, 60);
+            ctx.lineTo(12, 60);
+            ctx.lineTo(0, 92);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.lineWidth = isPickingPass ? 8 : 5;
+            ctx.beginPath();
+            ctx.moveTo(-36, 92);
+            ctx.quadraticCurveTo(0, 108, 36, 92);
+            ctx.stroke();
+            break;
+          }
+          case "b_femur_tibia_fibula": {
+            setStyle(isDark ? "#e2e8f0" : "#475569", isDark ? "#94a3b8" : "#1e293b", 10);
+            // Fémures
+            ctx.beginPath();
+            ctx.moveTo(-38, 98);
+            ctx.lineTo(-42, 154);
+            ctx.moveTo(38, 98);
+            ctx.lineTo(42, 154);
+            ctx.stroke();
+            // Tibia y fíbula
+            ctx.lineWidth = isPickingPass ? 10 : 6.5;
+            ctx.beginPath();
+            ctx.moveTo(-42, 160);
+            ctx.lineTo(-46, 224);
+            ctx.moveTo(42, 160);
+            ctx.lineTo(46, 224);
+            ctx.stroke();
+            ctx.lineWidth = isPickingPass ? 7 : 3;
+            ctx.beginPath();
+            ctx.moveTo(-34, 164);
+            ctx.lineTo(-36, 222);
+            ctx.moveTo(34, 164);
+            ctx.lineTo(36, 222);
+            ctx.stroke();
+            break;
+          }
+
+          // --- ENDOCRINO Y ÓRGANOS ---
+          case "e_pituitary_thyroid": {
+            setStyle("#2dd4bf", "#0f766e", 2);
+            // Tiroides en mariposa cervical
+            ctx.beginPath();
+            ctx.ellipse(-10, -130, 9, 13, -0.2, 0, Math.PI * 2);
+            ctx.ellipse(10, -130, 9, 13, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // Marcador hipofisario en base craneal
+            ctx.beginPath();
+            ctx.arc(0, -162, isPickingPass ? 7 : 4, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          }
+          case "e_lungs_trachea": {
+            setStyle("#0d9488", "#134e4a", 2);
+            // Tráquea
+            ctx.lineWidth = isPickingPass ? 10 : 6;
+            ctx.strokeStyle = isPickingPass ? pickColor : "#5eead4";
+            ctx.beginPath();
+            ctx.moveTo(0, -124);
+            ctx.lineTo(0, -90);
+            ctx.stroke();
+            // Pulmón izquierdo y derecho
+            setStyle("rgba(20, 184, 166, 0.68)", "#0f766e", 2);
+            ctx.beginPath();
+            ctx.ellipse(-28, -72, 18, 28, 0.14, 0, Math.PI * 2);
+            ctx.ellipse(28, -72, 18, 28, -0.14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case "e_liver_gallbladder": {
+            setStyle("#0f766e", "#042f2e", 2);
+            // Hígado (lado izquierdo de pantalla = hipocondrio derecho anatómico)
+            ctx.beginPath();
+            ctx.moveTo(-48, -42);
+            ctx.quadraticCurveTo(8, -50, 24, -30);
+            ctx.quadraticCurveTo(14, -6, -42, -12);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            // Vesícula biliar
+            setStyle("#10b981", "#064e3b", 1.8);
+            ctx.beginPath();
+            ctx.ellipse(-16, -12, 7, 11, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case "e_stomach_pancreas": {
+            setStyle("#14b8a6", "#115e59", 2);
+            // Estómago en J
+            ctx.beginPath();
+            ctx.moveTo(8, -32);
+            ctx.quadraticCurveTo(34, -26, 26, -2);
+            ctx.quadraticCurveTo(12, 12, 2, -6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            // Páncreas horizontal profundo
+            setStyle("#2dd4bf", "#0f766e", 1.8);
+            ctx.beginPath();
+            ctx.roundRect(-14, 6, 36, 10, 5);
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case "e_kidneys_adrenals": {
+            setStyle("#0d9488", "#134e4a", 2);
+            // Riñones bilaterales en fosa lumbar
+            ctx.beginPath();
+            ctx.ellipse(-20, 24, 9, 15, 0.12, 0, Math.PI * 2);
+            ctx.ellipse(20, 24, 9, 15, -0.12, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // Glándulas suprarrenales
+            setStyle("#fbbf24", "#92400e", 1.5);
+            ctx.beginPath();
+            ctx.moveTo(-27, 10);
+            ctx.lineTo(-14, 10);
+            ctx.lineTo(-20, 4);
+            ctx.closePath();
+            ctx.moveTo(14, 10);
+            ctx.lineTo(27, 10);
+            ctx.lineTo(20, 4);
+            ctx.closePath();
+            ctx.fill();
+            break;
+          }
+          case "e_intestines_pelvic": {
+            setStyle("rgba(45, 212, 191, 0.55)", "#0f766e", 2);
+            // Marco cólico + asas intestinales + vejiga
+            ctx.beginPath();
+            ctx.roundRect(-34, 34, 68, 36, 10);
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 76, isPickingPass ? 10 : 7, 0, Math.PI * 2);
+            ctx.fillStyle = isPickingPass ? pickColor : "#38bdf8";
+            ctx.fill();
+            break;
+          }
+
+          // --- SISTEMA NERVIOSO ---
+          case "n_brain_stem": {
+            setStyle("#facc15", "#a16207", 2.2);
+            ctx.beginPath();
+            ctx.ellipse(0, -186, 22, 20, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.lineWidth = isPickingPass ? 9 : 4;
+            ctx.beginPath();
+            ctx.moveTo(0, -166);
+            ctx.lineTo(0, -148);
+            ctx.stroke();
+            break;
+          }
+          case "n_spinal_cord": {
+            ctx.strokeStyle = isPickingPass ? pickColor : "#facc15";
+            ctx.lineWidth = isPickingPass ? 9 : 3.8;
+            ctx.beginPath();
+            ctx.moveTo(0, -148);
+            ctx.lineTo(0, 56);
+            ctx.stroke();
+            // Cola de caballo
+            ctx.lineWidth = isPickingPass ? 8 : 2;
+            for (const dx of [-6, -2, 2, 6]) {
+              ctx.beginPath();
+              ctx.moveTo(0, 56);
+              ctx.lineTo(dx, 86);
+              ctx.stroke();
+            }
+            break;
+          }
+          case "n_brachial_plexus": {
+            ctx.strokeStyle = isPickingPass ? pickColor : "#fde047";
+            ctx.lineWidth = isPickingPass ? 9 : 2.6;
+            for (const side of [-1, 1]) {
+              for (const dy of [-124, -118, -112]) {
+                ctx.beginPath();
+                ctx.moveTo(side * 4, dy);
+                ctx.lineTo(side * 46, -104);
+                ctx.stroke();
+              }
+            }
+            break;
+          }
+          case "n_median_radial": {
+            ctx.strokeStyle = isPickingPass ? pickColor : "#facc15";
+            ctx.lineWidth = isPickingPass ? 8 : 2.4;
+            for (const side of [-1, 1]) {
+              ctx.beginPath();
+              ctx.moveTo(side * 46, -104);
+              ctx.lineTo(side * 78, -22);
+              ctx.lineTo(side * 90, 48);
+              ctx.stroke();
+            }
+            break;
+          }
+          case "n_sciatic_nerve": {
+            ctx.strokeStyle = isPickingPass ? pickColor : "#eab308";
+            ctx.lineWidth = isPickingPass ? 9 : 3.6;
+            for (const side of [-1, 1]) {
+              ctx.beginPath();
+              ctx.moveTo(side * 14, 78);
+              ctx.lineTo(side * 38, 158);
+              ctx.lineTo(side * 42, 214);
+              ctx.stroke();
+            }
+            break;
+          }
+          case "n_femoral_nerve": {
+            ctx.strokeStyle = isPickingPass ? pickColor : "#fef08a";
+            ctx.lineWidth = isPickingPass ? 8 : 2.5;
+            for (const side of [-1, 1]) {
+              ctx.beginPath();
+              ctx.moveTo(side * 18, 66);
+              ctx.lineTo(side * 34, 156);
+              ctx.lineTo(side * 32, 214);
+              ctx.stroke();
+            }
+            break;
+          }
+
+          // --- CARDIOVASCULAR ---
+          case "c_heart_coronaries": {
+            setStyle("#e11d48", "#881337", 2.2);
+            ctx.beginPath();
+            ctx.moveTo(6, -78);
+            ctx.bezierCurveTo(36, -86, 40, -52, 10, -34);
+            ctx.bezierCurveTo(-12, -50, -14, -74, 6, -78);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            if (!isPickingPass) {
+              ctx.strokeStyle = "#fda4af";
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.moveTo(10, -68);
+              ctx.quadraticCurveTo(18, -54, 14, -40);
+              ctx.stroke();
+            }
+            break;
+          }
+          case "c_aorta_branches": {
+            ctx.strokeStyle = isPickingPass ? pickColor : "#ef4444";
+            ctx.lineWidth = isPickingPass ? 9 : 5.2;
+            ctx.beginPath();
+            ctx.moveTo(4, -78);
+            ctx.quadraticCurveTo(16, -104, -8, -96);
+            ctx.quadraticCurveTo(-16, -90, -10, -56);
+            ctx.lineTo(-8, 72);
+            ctx.stroke();
+            break;
+          }
+          case "c_carotid_subclavian": {
+            ctx.strokeStyle = isPickingPass ? pickColor : "#f43f5e";
+            ctx.lineWidth = isPickingPass ? 8 : 3.2;
+            // Carótidas
+            ctx.beginPath();
+            ctx.moveTo(-12, -102);
+            ctx.lineTo(-14, -158);
+            ctx.moveTo(12, -102);
+            ctx.lineTo(14, -158);
+            // Subclavias
+            ctx.moveTo(-12, -104);
+            ctx.lineTo(-64, -108);
+            ctx.moveTo(12, -104);
+            ctx.lineTo(64, -108);
+            ctx.stroke();
+            break;
+          }
+          case "c_brachial_radial": {
+            ctx.strokeStyle = isPickingPass ? pickColor : "#fb7185";
+            ctx.lineWidth = isPickingPass ? 8 : 2.6;
+            for (const side of [-1, 1]) {
+              ctx.beginPath();
+              ctx.moveTo(side * 64, -108);
+              ctx.lineTo(side * 76, -24);
+              ctx.lineTo(side * 86, 48);
+              ctx.stroke();
+            }
+            break;
+          }
+          case "c_vena_cava_jugular": {
+            ctx.strokeStyle = isPickingPass ? pickColor : "#3b82f6";
+            ctx.lineWidth = isPickingPass ? 9 : 4.2;
+            // VCS y yugulares internas
+            ctx.beginPath();
+            ctx.moveTo(-20, -76);
+            ctx.lineTo(-20, -40);
+            ctx.moveTo(-22, -104);
+            ctx.lineTo(-22, -156);
+            ctx.moveTo(22, -104);
+            ctx.lineTo(22, -156);
+            ctx.stroke();
+            break;
+          }
+          case "c_femoral_saphenous": {
+            ctx.strokeStyle = isPickingPass ? pickColor : "#2563eb";
+            ctx.lineWidth = isPickingPass ? 8 : 3;
+            for (const side of [-1, 1]) {
+              ctx.beginPath();
+              ctx.moveTo(side * 24, 86);
+              ctx.lineTo(side * 36, 156);
+              ctx.lineTo(side * 34, 218);
+              ctx.stroke();
+            }
+            break;
+          }
+
+          // --- MUSCULAR PROFUNDO ---
+          case "dm_infraspinatus_teres": {
+            setStyle("#991b1b", "#450a0a", 1.8);
+            for (const side of [-1, 1]) {
+              ctx.beginPath();
+              ctx.moveTo(side * 36, -98);
+              ctx.lineTo(side * 66, -94);
+              ctx.lineTo(side * 54, -74);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+            }
+            break;
+          }
+          case "dm_iliopsoas": {
+            setStyle("#7f1d1d", "#450a0a", 1.8);
+            ctx.beginPath();
+            ctx.moveTo(-12, 16);
+            ctx.lineTo(-34, 92);
+            ctx.lineTo(-20, 96);
+            ctx.lineTo(-4, 24);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(12, 16);
+            ctx.lineTo(34, 92);
+            ctx.lineTo(20, 96);
+            ctx.lineTo(4, 24);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case "dm_pronator_forearm": {
+            setStyle("#991b1b", "#450a0a", 1.8);
+            ctx.beginPath();
+            ctx.roundRect(-94, -14, 18, 62, 6);
+            ctx.roundRect(76, -14, 18, 62, 6);
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case "dm_tibialis_anterior": {
+            setStyle("#7f1d1d", "#450a0a", 1.8);
+            ctx.beginPath();
+            ctx.roundRect(-52, 162, 12, 56, 5);
+            ctx.roundRect(40, 162, 12, 56, 5);
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+
+          // --- MUSCULAR SUPERFICIAL ---
+          case "sm_deltoid": {
+            setStyle("#ef4444", "#7f1d1d", 2);
+            ctx.beginPath();
+            ctx.moveTo(-42, -116);
+            ctx.quadraticCurveTo(-94, -108, -92, -48);
+            ctx.lineTo(-68, -44);
+            ctx.quadraticCurveTo(-56, -78, -42, -116);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(42, -116);
+            ctx.quadraticCurveTo(94, -108, 92, -48);
+            ctx.lineTo(68, -44);
+            ctx.quadraticCurveTo(56, -78, 42, -116);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case "sm_pectoralis_biceps": {
+            setStyle("#dc2626", "#7f1d1d", 2);
+            // Pectoral mayor
+            ctx.beginPath();
+            ctx.roundRect(-42, -104, 38, 34, 8);
+            ctx.roundRect(4, -104, 38, 34, 8);
+            ctx.fill();
+            ctx.stroke();
+            // Bíceps braquial
+            ctx.beginPath();
+            ctx.roundRect(-84, -68, 16, 40, 8);
+            ctx.roundRect(68, -68, 16, 40, 8);
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case "sm_rectus_abdominis": {
+            setStyle("#b91c1c", "#450a0a", 2);
+            ctx.beginPath();
+            ctx.roundRect(-30, -24, 60, 88, 9);
+            ctx.fill();
+            ctx.stroke();
+            if (!isPickingPass) {
+              ctx.strokeStyle = "rgba(255,255,255,0.25)";
+              ctx.lineWidth = 1.4;
+              for (const yL of [-4, 18, 40]) {
+                ctx.beginPath();
+                ctx.moveTo(-28, yL);
+                ctx.lineTo(28, yL);
+                ctx.stroke();
+              }
+            }
+            break;
+          }
+          case "sm_quadriceps_femoris": {
+            setStyle("#dc2626", "#7f1d1d", 2);
+            ctx.beginPath();
+            ctx.roundRect(-56, 106, 28, 82, 11);
+            ctx.roundRect(28, 106, 28, 82, 11);
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case "sm_gastrocnemius": {
+            setStyle("#b91c1c", "#450a0a", 2);
+            ctx.beginPath();
+            ctx.ellipse(-44, 184, 11, 24, 0, 0, Math.PI * 2);
+            ctx.ellipse(44, 184, 11, 24, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+
+          // --- EPIDERMIS / DERMIS / DERMATOMAS ---
+          case "i_cervical_brachial_dermatome": {
+            setStyle(
+              isDark ? "rgba(226, 176, 142, 0.20)" : "rgba(180, 83, 9, 0.14)",
+              isDark ? "rgba(251, 191, 36, 0.45)" : "rgba(146, 64, 14, 0.45)",
+              1.6
+            );
+            ctx.beginPath();
+            ctx.moveTo(-18, -142);
+            ctx.lineTo(-76, -118);
+            ctx.lineTo(-98, -35);
+            ctx.lineTo(-78, -28);
+            ctx.lineTo(-56, -88);
+            ctx.lineTo(-42, -52);
+            ctx.lineTo(42, -52);
+            ctx.lineTo(56, -88);
+            ctx.lineTo(78, -28);
+            ctx.lineTo(98, -35);
+            ctx.lineTo(76, -118);
+            ctx.lineTo(18, -142);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case "i_thoracoabdominal_dermatome": {
+            setStyle(
+              isDark ? "rgba(226, 176, 142, 0.24)" : "rgba(180, 83, 9, 0.16)",
+              isDark ? "rgba(56, 189, 248, 0.5)" : "rgba(2, 132, 199, 0.45)",
+              1.6
+            );
+            ctx.beginPath();
+            ctx.roundRect(-48, -52, 96, 128, 12);
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+          case "i_lumbosacral_dermatome": {
+            setStyle(
+              isDark ? "rgba(226, 176, 142, 0.20)" : "rgba(180, 83, 9, 0.14)",
+              isDark ? "rgba(45, 212, 191, 0.48)" : "rgba(13, 148, 136, 0.45)",
+              1.6
+            );
+            ctx.beginPath();
+            ctx.roundRect(-62, 102, 40, 114, 12);
+            ctx.roundRect(22, 102, 40, 114, 12);
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+        }
+
+        ctx.restore();
+      }
+
+      /* -----------------------------------------------------------------------
+         GEODÉSICAS DE REFERENCIA CON BRILLO NEÓN (shadowBlur) Y PAN/ZOOM
+         ----------------------------------------------------------------------- */
+      function worldToScreen(wx, wy) {
+        return {
+          x: canvasWidth / 2 + state.viewport.offsetX + wx * state.viewport.scale,
+          y: canvasHeight / 2 + state.viewport.offsetY + wy * state.viewport.scale
+        };
+      }
+
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - canvasWidth / 2 - state.viewport.offsetX) / state.viewport.scale,
+          y: (sy - canvasHeight / 2 - state.viewport.offsetY) / state.viewport.scale
+        };
+      }
+
+      function renderGridCanvas() {
+        const ctx = gridCanvas.getContext("2d");
+        const isDark = state.theme === "dark";
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+        const originX = canvasWidth / 2 + state.viewport.offsetX;
+        const originY = canvasHeight / 2 + state.viewport.offsetY;
+        const step = 50 * state.viewport.scale;
+
+        if (step > 14) {
+          ctx.strokeStyle = isDark ? "rgba(56, 189, 248, 0.06)" : "rgba(2, 132, 199, 0.07)";
+          ctx.lineWidth = 1;
+          const startX = ((originX % step) + step) % step;
+          const startY = ((originY % step) + step) % step;
+          for (let x = startX; x < canvasWidth; x += step) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, canvasHeight);
+            ctx.stroke();
+          }
+          for (let y = startY; y < canvasHeight; y += step) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(canvasWidth, y);
+            ctx.stroke();
+          }
+        }
+
+        // Geodésicas anatómicas (plano sagital medio, coronal y anillos) con glow
+        ctx.shadowColor = isDark ? "#38bdf8" : "#0284c7";
+        ctx.shadowBlur = isDark ? 14 : 7;
+        ctx.strokeStyle = isDark ? "rgba(56, 189, 248, 0.48)" : "rgba(2, 132, 199, 0.42)";
+        ctx.lineWidth = 1.3;
+
+        ctx.beginPath();
+        ctx.moveTo(originX, 0);
+        ctx.lineTo(originX, canvasHeight);
+        ctx.stroke();
+
+        ctx.shadowColor = isDark ? "#2dd4bf" : "#0d9488";
+        ctx.strokeStyle = isDark ? "rgba(45, 212, 191, 0.36)" : "rgba(13, 148, 136, 0.34)";
+        ctx.beginPath();
+        ctx.moveTo(0, originY);
+        ctx.lineTo(canvasWidth, originY);
+        ctx.stroke();
+
+        for (const r of [110, 210]) {
+          ctx.beginPath();
+          ctx.arc(originX, originY, r * state.viewport.scale, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function renderAllLayersAndPickingBuffer() {
+        const isDark = state.theme === "dark";
+
+        pickingCtx.save();
+        pickingCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        pickingCtx.clearRect(0, 0, canvasWidth, canvasHeight);
+        pickingCtx.translate(canvasWidth / 2 + state.viewport.offsetX, canvasHeight / 2 + state.viewport.offsetY);
+        pickingCtx.scale(state.viewport.scale, state.viewport.scale);
+
+        for (const cfg of LAYERS_CONFIG) {
+          const entry = layerContexts[cfg.id];
+          const ctx = entry.ctx;
+          const layerState = state.layers[cfg.id];
+
+          ctx.save();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+          if (!layerState.visible || layerState.opacity <= 0) {
+            ctx.restore();
+            continue;
+          }
+
+          ctx.translate(canvasWidth / 2 + state.viewport.offsetX, canvasHeight / 2 + state.viewport.offsetY);
+          ctx.scale(state.viewport.scale, state.viewport.scale);
+
+          const itemsInLayer = ANATOMY_STRUCTURES.filter((s) => s.layer === cfg.id);
+          for (const item of itemsInLayer) {
+            let alpha = layerState.opacity;
+            if (state.isolatedId) {
+              alpha = state.isolatedId === item.id ? layerState.opacity : layerState.opacity * 0.10;
+            }
+            ctx.globalAlpha = Math.max(0.03, Math.min(1, alpha));
+            drawStructureVector(ctx, item.id, false, isDark);
+
+            if (alpha > 0.08) {
+              drawStructureVector(pickingCtx, item.id, true, isDark);
+            }
+          }
+
+          ctx.restore();
+        }
+
+        pickingCtx.restore();
+        renderOverlayHighlightAndPins();
+      }
+
+      function renderOverlayHighlightAndPins() {
+        const ctx = interactionCanvas.getContext("2d");
+        const isDark = state.theme === "dark";
+
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+        ctx.translate(canvasWidth / 2 + state.viewport.offsetX, canvasHeight / 2 + state.viewport.offsetY);
+        ctx.scale(state.viewport.scale, state.viewport.scale);
+
+        const highlightId = state.hoveredId || state.selectedId;
+        if (highlightId) {
+          ctx.save();
+          ctx.shadowColor = isDark ? "#2dd4bf" : "#0284c7";
+          ctx.shadowBlur = 16;
+          ctx.globalAlpha = 0.42;
+          drawStructureVector(ctx, highlightId, false, isDark);
+          ctx.restore();
+        }
+
+        ctx.restore();
+
+        pinsOverlay.classList.toggle("hidden-pins", !state.pinsVisible);
+        const pinButtons = pinsOverlay.querySelectorAll(".pin-marker");
+        pinButtons.forEach((btn) => {
+          const id = btn.dataset.structureId;
+          const item = ANATOMY_STRUCTURES.find((s) => s.id === id);
+          if (!item) return;
+          const scr = worldToScreen(item.focus.x, item.focus.y);
+          btn.style.left = `${scr.x}px`;
+          btn.style.top = `${scr.y}px`;
+          const isQuizTarget = state.activeTab === "quiz" && state.quiz.targetId === id;
+          const isSelected = state.selectedId === id;
+          btn.style.borderColor = isQuizTarget
+            ? "var(--accent-rose)"
+            : isSelected
+            ? "var(--accent-teal)"
+            : "var(--accent-amber)";
+          btn.style.color = isQuizTarget
+            ? "var(--accent-rose)"
+            : isSelected
+            ? "var(--accent-teal)"
+            : "var(--accent-amber)";
+        });
+
+        hudZoomVal.textContent = `${Math.round(state.viewport.scale * 100)}%`;
+        const t = I18N[state.lang];
+        hudModeVal.textContent = state.isolatedId ? t.modeDissection : t.modeExplore;
+        const activeAnchorItem =
+          ANATOMY_STRUCTURES.find((s) => s.id === (state.isolatedId || state.selectedId)) ||
+          ANATOMY_STRUCTURES[0];
+        hudAnchorVal.textContent = `${activeAnchorItem.focus.x}, ${activeAnchorItem.focus.y}`;
+        document.getElementById("i18n-dissection-btn").textContent =
+          state.isolatedId ? t.dissectionOn : t.dissectionOff;
+        document.getElementById("btn-dissection-toolbar").classList.toggle("active", Boolean(state.isolatedId));
+      }
+
+      /* -----------------------------------------------------------------------
+         COLOR PICKING (0 ms), CAMARA DETERMINISTA Y MODO DISECCION
+         ----------------------------------------------------------------------- */
+      function pickStructureAtScreenPoint(sx, sy) {
+        const px = Math.floor(sx * dpr);
+        const py = Math.floor(sy * dpr);
+        if (px < 0 || py < 0 || px >= pickingCanvas.width || py >= pickingCanvas.height) {
+          return null;
+        }
+        const rgba = pickingCtx.getImageData(px, py, 1, 1).data;
+        const hex = `#${[rgba[0], rgba[1], rgba[2]]
+          .map((v) => v.toString(16).padStart(2, "0"))
+          .join("")}`.toLowerCase();
+        if (hex === "#000000") return null;
+        return ANATOMY_STRUCTURES.find((s) => s.colorId.toLowerCase() === hex) || null;
+      }
+
+      function clampViewportOffsets(scale, offsetX, offsetY) {
+        // Mantiene el ancla anatómica dentro de un margen seguro respecto al centro del lienzo
+        const maxOffsetX = Math.max(90, WORLD_BOUND_X * scale + canvasWidth * 0.25);
+        const maxOffsetY = Math.max(110, WORLD_BOUND_Y * scale + canvasHeight * 0.25);
+        return {
+          x: Math.max(-maxOffsetX, Math.min(maxOffsetX, offsetX)),
+          y: Math.max(-maxOffsetY, Math.min(maxOffsetY, offsetY))
+        };
+      }
+
+      function cancelCameraAnimation() {
+        const vp = state.viewport;
+        vp.targetScale = null;
+        vp.targetOffsetX = null;
+        vp.targetOffsetY = null;
+      }
+
+      function setCameraTargetForStructure(item, desiredScale) {
+        const vp = state.viewport;
+        const clampedScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, desiredScale));
+        // Centramos en el ancla anatómica del mundo (focusX, focusY) sin depender de píxeles del cursor
+        const rawOffsetX = -item.focus.x * clampedScale;
+        const rawOffsetY = -item.focus.y * clampedScale;
+        const clampedOffset = clampViewportOffsets(clampedScale, rawOffsetX, rawOffsetY);
+
+        vp.targetScale = clampedScale;
+        vp.targetOffsetX = clampedOffset.x;
+        vp.targetOffsetY = clampedOffset.y;
+      }
+
+      function resetCameraImmediateOrSmooth(smooth = true) {
+        const vp = state.viewport;
+        if (!smooth) {
+          cancelCameraAnimation();
+          vp.scale = 1.0;
+          vp.offsetX = 0;
+          vp.offsetY = 0;
+          renderGridCanvas();
+          renderAllLayersAndPickingBuffer();
+          return;
+        }
+        vp.targetScale = 1.0;
+        vp.targetOffsetX = 0;
+        vp.targetOffsetY = 0;
+      }
+
+      function toggleIsolation(structureId) {
+        const targetId = structureId || state.selectedId;
+        const item = ANATOMY_STRUCTURES.find((s) => s.id === targetId);
+        if (!item) return;
+
+        if (state.isolatedId === item.id) {
+          state.isolatedId = null;
+          resetCameraImmediateOrSmooth(true);
+        } else {
+          state.isolatedId = item.id;
+          state.selectedId = item.id;
+          state.layers[item.layer].visible = true;
+          if (state.layers[item.layer].opacity < 0.55) {
+            state.layers[item.layer].opacity = 0.92;
+          }
+          setCameraTargetForStructure(item, item.focus.scale);
+        }
+
+        renderSearchResults();
+        renderLayerControls();
+        renderAllLayersAndPickingBuffer();
+        renderInspector();
+      }
+
+      function stepSmoothCamera() {
+        const vp = state.viewport;
+        let moved = false;
+        if (vp.targetScale !== null && vp.targetOffsetX !== null && vp.targetOffsetY !== null) {
+          const dS = vp.targetScale - vp.scale;
+          const dX = vp.targetOffsetX - vp.offsetX;
+          const dY = vp.targetOffsetY - vp.offsetY;
+          if (Math.abs(dS) < 0.002 && Math.abs(dX) < 0.25 && Math.abs(dY) < 0.25) {
+            vp.scale = vp.targetScale;
+            const clamped = clampViewportOffsets(vp.scale, vp.targetOffsetX, vp.targetOffsetY);
+            vp.offsetX = clamped.x;
+            vp.offsetY = clamped.y;
+            cancelCameraAnimation();
+            moved = true;
+          } else {
+            const alpha = 0.16;
+            const nextScale = vp.scale + dS * alpha;
+            const rawNextX = vp.offsetX + dX * alpha;
+            const rawNextY = vp.offsetY + dY * alpha;
+            const clamped = clampViewportOffsets(nextScale, rawNextX, rawNextY);
+            vp.scale = nextScale;
+            vp.offsetX = clamped.x;
+            vp.offsetY = clamped.y;
+            moved = true;
+          }
+        }
+
+        if (moved) {
+          renderGridCanvas();
+          renderAllLayersAndPickingBuffer();
+        }
+        requestAnimationFrame(stepSmoothCamera);
+      }
+
+      function zoomAroundPoint(factor, sx, sy) {
+        cancelCameraAnimation();
+        const vp = state.viewport;
+        const nextScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, vp.scale * factor));
+        const actualFactor = nextScale / vp.scale;
+        if (actualFactor === 1) return;
+
+        const cx = canvasWidth / 2 + vp.offsetX;
+        const cy = canvasHeight / 2 + vp.offsetY;
+        const rawOffsetX = sx - (sx - cx) * actualFactor - canvasWidth / 2;
+        const rawOffsetY = sy - (sy - cy) * actualFactor - canvasHeight / 2;
+        const clamped = clampViewportOffsets(nextScale, rawOffsetX, rawOffsetY);
+
+        vp.scale = nextScale;
+        vp.offsetX = clamped.x;
+        vp.offsetY = clamped.y;
+        renderGridCanvas();
+        renderAllLayersAndPickingBuffer();
+      }
+
+      function normalizeSearchText(text) {
+        return String(text || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .trim();
+      }
+
+      function renderSearchResults() {
+        const container = document.getElementById("search-results");
+        if (!container) return;
+
+        const q = normalizeSearchText(state.searchQuery);
+        const matches = ANATOMY_STRUCTURES.filter((item) => {
+          if (!q) return true;
+          const fields = [
+            item.id,
+            item.pinCode,
+            item.colorId,
+            item.layer,
+            item.latin,
+            item.name && item.name[state.lang],
+            item.name && item.name.es,
+            item.name && item.name.en,
+            item.name && item.name.fr,
+            item.region && item.region[state.lang],
+            item.overview && item.overview[state.lang],
+            item.relations && item.relations[state.lang],
+            item.neurovascular && item.neurovascular[state.lang],
+            item.action && item.action[state.lang],
+            item.clinicalPearl && item.clinicalPearl[state.lang]
+          ];
+          const hay = normalizeSearchText(fields.join(" "));
+          return hay.includes(q);
+        });
+
+        if (matches.length === 0) {
+          const emptyMsg = {
+            es: "Sin coincidencias para la búsqueda.",
+            en: "No matching anatomical structures.",
+            fr: "Aucune structure anatomique trouvée."
+          };
+          container.innerHTML = `<div class="status-banner">${emptyMsg[state.lang] || emptyMsg.es}</div>`;
+          return;
+        }
+
+        const visibleMatches = q ? matches : matches.slice(0, 6);
+
+        container.innerHTML = visibleMatches
+          .map((m) => {
+            const activeCls = m.id === state.selectedId ? "selected" : "";
+            const titleText = (m.name && (m.name[state.lang] || m.name.es)) || m.latin;
+            return `<button type="button" class="search-hit-btn ${activeCls}" data-hit-id="${m.id}">
+              <span><strong>${m.pinCode}</strong> ${titleText}</span>
+              <span class="badge">${m.colorId.toUpperCase()}</span>
+            </button>`;
+          })
+          .join("");
+
+        container.querySelectorAll(".search-hit-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.hitId;
+            state.selectedId = id;
+            const found = ANATOMY_STRUCTURES.find((s) => s.id === id);
+            if (found) {
+              state.layers[found.layer].visible = true;
+              if (state.layers[found.layer].opacity < 0.5) state.layers[found.layer].opacity = 0.9;
+            }
+            renderSearchResults();
+            renderLayerControls();
+            renderAllLayersAndPickingBuffer();
+            renderInspector();
+          });
+        });
+      }
+
+      function renderLayerControls() {
+        const container = document.getElementById("layers-list");
+        const t = I18N[state.lang];
+        container.innerHTML = "";
+
+        for (const cfg of LAYERS_CONFIG) {
+          const lState = state.layers[cfg.id];
+          const row = document.createElement("div");
+          row.className = "layer-item";
+
+          const top = document.createElement("div");
+          top.className = "layer-top";
+
+          const label = document.createElement("label");
+          label.className = "layer-toggle-label";
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = lState.visible;
+          cb.addEventListener("change", () => {
+            lState.visible = cb.checked;
+            renderAllLayersAndPickingBuffer();
+          });
+
+          const swatch = document.createElement("span");
+          swatch.className = "layer-swatch";
+          swatch.style.backgroundColor = cfg.color;
+
+          const spanText = document.createElement("span");
+          spanText.textContent = cfg.label[state.lang];
+
+          label.appendChild(cb);
+          label.appendChild(swatch);
+          label.appendChild(spanText);
+
+          const actions = document.createElement("div");
+          actions.className = "layer-actions-mini";
+
+          const soloBtn = document.createElement("button");
+          soloBtn.type = "button";
+          soloBtn.className = "mini-pill-btn";
+          soloBtn.textContent = t.soloBtn;
+          soloBtn.addEventListener("click", () => {
+            for (const c of LAYERS_CONFIG) {
+              state.layers[c.id].visible = c.id === cfg.id;
+            }
+            renderLayerControls();
+            renderAllLayersAndPickingBuffer();
+          });
+
+          const pct = document.createElement("span");
+          pct.className = "layer-opacity-val";
+          pct.textContent = `${Math.round(lState.opacity * 100)}%`;
+
+          actions.appendChild(soloBtn);
+          actions.appendChild(pct);
+
+          top.appendChild(label);
+          top.appendChild(actions);
+
+          const slider = document.createElement("input");
+          slider.type = "range";
+          slider.className = "layer-slider";
+          slider.min = "0";
+          slider.max = "100";
+          slider.value = String(Math.round(lState.opacity * 100));
+          slider.addEventListener("input", () => {
+            lState.opacity = Number(slider.value) / 100;
+            pct.textContent = `${slider.value}%`;
+            renderAllLayersAndPickingBuffer();
+          });
+
+          row.appendChild(top);
+          row.appendChild(slider);
+          container.appendChild(row);
+        }
+      }
+
+      function renderPins() {
+        pinsOverlay.innerHTML = "";
+        for (const item of ANATOMY_STRUCTURES) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "pin-marker";
+          btn.dataset.structureId = item.id;
+          btn.textContent = item.pinCode;
+          btn.title = `${item.pinCode} · ${item.name[state.lang]}`;
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            if (state.activeTab === "quiz") {
+              evaluateQuizAnswer(item.id);
+            } else {
+              state.selectedId = item.id;
+              renderSearchResults();
+              renderAllLayersAndPickingBuffer();
+              renderInspector();
+            }
+          });
+          pinsOverlay.appendChild(btn);
+        }
+        renderOverlayHighlightAndPins();
+      }
+
+      function renderInspector() {
+        const t = I18N[state.lang];
+        quizScoreBadge.textContent = `${state.quiz.score} / ${state.quiz.total}`;
+
+        if (state.activeTab === "inspector") {
+          const item =
+            ANATOMY_STRUCTURES.find((s) => s.id === state.selectedId) || ANATOMY_STRUCTURES[0];
+          const layerCfg = LAYERS_CONFIG.find((l) => l.id === item.layer);
+
+          inspectorBody.innerHTML = `
+            <div class="status-banner ${state.isolatedId ? "dissection-active" : ""}">
+              ${state.isolatedId ? t.dissectionBanner : t.exploreBanner}
+            </div>
+            <div class="anatomy-card">
+              <div class="anatomy-name">${item.name[state.lang]}</div>
+              <div class="latin-tag">${item.latin}</div>
+              <div class="anatomy-meta-row">
+                <span class="badge">${item.pinCode} · ${item.colorId.toUpperCase()}</span>
+                <span class="badge">${layerCfg ? layerCfg.label[state.lang] : item.layer}</span>
+                <span class="badge">${item.region[state.lang]}</span>
+              </div>
+              <div class="field-block">
+                <div class="field-label">${t.overviewLabel}</div>
+                <div class="field-value">${item.overview[state.lang]}</div>
+              </div>
+              <div class="field-block">
+                <div class="field-label">${t.relationsLabel}</div>
+                <div class="field-value">${item.relations[state.lang]}</div>
+              </div>
+              <div class="field-block">
+                <div class="field-label">${t.neurovascularLabel}</div>
+                <div class="field-value">${item.neurovascular[state.lang]}</div>
+              </div>
+              <div class="field-block">
+                <div class="field-label">${t.actionLabel}</div>
+                <div class="field-value">${item.action[state.lang]}</div>
+              </div>
+              <div class="field-block clinical-pearl">
+                <div class="field-label">${t.pearlLabel}</div>
+                <div class="field-value">${item.clinicalPearl[state.lang]}</div>
+              </div>
+              <button type="button" id="btn-isolate-current" class="btn-control ${state.isolatedId === item.id ? "active" : ""}" style="justify-content:center;padding:0.52rem;">
+                ${state.isolatedId === item.id ? t.unisolateBtn : t.isolateBtn}
+              </button>
+            </div>
+          `;
+
+          const isoBtn = document.getElementById("btn-isolate-current");
+          if (isoBtn) isoBtn.addEventListener("click", () => toggleIsolation(item.id));
+        } else {
+          const target =
+            ANATOMY_STRUCTURES.find((s) => s.id === state.quiz.targetId) || ANATOMY_STRUCTURES[0];
+          const accuracy =
+            state.quiz.total > 0 ? Math.round((state.quiz.score / state.quiz.total) * 100) : 0;
+
+          const others = ANATOMY_STRUCTURES.filter((s) => s.id !== target.id);
+          const idx = ANATOMY_STRUCTURES.findIndex((s) => s.id === target.id);
+          const choices = [
+            target,
+            others[idx % others.length],
+            others[(idx + 5) % others.length],
+            others[(idx + 11) % others.length]
+          ];
+
+          const optionsHtml = choices
+            .map((opt) => {
+              let cls = "quiz-option-btn";
+              if (state.quiz.answeredId) {
+                if (opt.id === target.id) cls += " correct";
+                else if (opt.id === state.quiz.answeredId) cls += " wrong";
+              }
+              return `<button type="button" class="${cls}" data-opt-id="${opt.id}">
+                <strong>${opt.pinCode}</strong> · ${opt.name[state.lang]}
+              </button>`;
+            })
+            .join("");
+
+          const feedbackHtml = state.quiz.answeredId
+            ? `<div class="status-banner ${state.quiz.isCorrect ? "dissection-active" : ""}">
+                 ${state.quiz.isCorrect ? t.quizCorrectMsg : t.quizWrongMsg}
+               </div>
+               <div class="field-block clinical-pearl">
+                 <div class="field-label">${t.pearlLabel}</div>
+                 <div class="field-value">${target.clinicalPearl[state.lang]}</div>
+               </div>`
+            : "";
+
+          inspectorBody.innerHTML = `
+            <div class="quiz-stats-grid">
+              <div class="quiz-stat-box"><span>${t.statScore}</span><strong>${state.quiz.score}/${state.quiz.total}</strong></div>
+              <div class="quiz-stat-box"><span>${t.statStreak}</span><strong>${state.quiz.streak}</strong></div>
+              <div class="quiz-stat-box"><span>${t.statAccuracy}</span><strong>${accuracy}%</strong></div>
+            </div>
+            <div class="status-banner">
+              ${t.quizTargetPrefix}: <strong>${target.pinCode}</strong> · <em>${target.latin}</em>
+            </div>
+            <div class="field-block">
+              <div class="field-value">${t.quizPrompt}</div>
+            </div>
+            <div class="quiz-options">${optionsHtml}</div>
+            ${feedbackHtml}
+            <button type="button" id="btn-quiz-next" class="btn-control active" style="justify-content:center;padding:0.5rem;">
+              ${t.quizNextBtn}
+            </button>
+          `;
+
+          document.querySelectorAll(".quiz-option-btn").forEach((b) => {
+            b.addEventListener("click", () => evaluateQuizAnswer(b.dataset.optId));
+          });
+          const nextBtn = document.getElementById("btn-quiz-next");
+          if (nextBtn) nextBtn.addEventListener("click", nextQuizQuestion);
+        }
+      }
+
+      function evaluateQuizAnswer(chosenId) {
+        if (state.quiz.answeredId) return;
+        state.quiz.answeredId = chosenId;
+        state.quiz.total += 1;
+        const ok = chosenId === state.quiz.targetId;
+        state.quiz.isCorrect = ok;
+        if (ok) {
+          state.quiz.score += 1;
+          state.quiz.streak += 1;
+        } else {
+          state.quiz.streak = 0;
+        }
+        state.selectedId = state.quiz.targetId;
+        renderAllLayersAndPickingBuffer();
+        renderInspector();
+      }
+
+      function nextQuizQuestion() {
+        const idx = ANATOMY_STRUCTURES.findIndex((s) => s.id === state.quiz.targetId);
+        const nextItem = ANATOMY_STRUCTURES[(idx + 3) % ANATOMY_STRUCTURES.length];
+        state.quiz.targetId = nextItem.id;
+        state.quiz.answeredId = null;
+        state.quiz.isCorrect = null;
+        renderOverlayHighlightAndPins();
+        renderInspector();
+      }
+
+      function setActiveTab(tab) {
+        state.activeTab = tab;
+        document.getElementById("tab-inspector").classList.toggle("active", tab === "inspector");
+        document.getElementById("tab-quiz").classList.toggle("active", tab === "quiz");
+        document.getElementById("btn-quiz-toolbar").classList.toggle("active", tab === "quiz");
+        document.getElementById("i18n-quiz-btn").textContent =
+          tab === "quiz" ? I18N[state.lang].quizOn : I18N[state.lang].quizOff;
+        renderOverlayHighlightAndPins();
+        renderInspector();
+      }
+
+      function applyTranslations() {
+        const t = I18N[state.lang];
+        const setText = (id, value) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = value;
+        };
+
+        document.documentElement.lang = state.lang;
+        setText("i18n-app-title", t.appTitle);
+        setText("i18n-app-subtitle", t.appSubtitle);
+        setText("i18n-theme-btn", state.theme === "dark" ? t.lightMode : t.darkMode);
+        setText("i18n-pins-btn", state.pinsVisible ? t.pinsOn : t.pinsOff);
+        setText("i18n-quiz-btn", state.activeTab === "quiz" ? t.quizOn : t.quizOff);
+        setText("i18n-reset-view", t.resetView);
+        setText("i18n-layers-title", t.layersTitle);
+        const searchInput = document.getElementById("anatomy-search");
+        if (searchInput) searchInput.placeholder = t.searchPlaceholder;
+        setText("i18n-show-all", t.showAll);
+        setText("i18n-clear-dissection", t.clearDissection);
+        setText("i18n-zoom-label", t.zoomLabel);
+        setText("i18n-coord-label", t.coordLabel);
+        setText("i18n-mode-label", t.modeLabel);
+        setText("i18n-anchor-label", t.anchorLabel);
+        setText("i18n-hover-prompt", t.hoverPrompt);
+        setText("i18n-inspector-title", t.inspectorTitle);
+        setText("i18n-tab-inspector", t.tabInspector);
+        setText("i18n-tab-quiz", t.tabQuiz);
+
+        document.querySelectorAll(".lang-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.lang === state.lang);
+        });
+
+        renderSearchGuide();
+        renderSearchResults();
+        renderLayerControls();
+        renderPins();
+        renderInspector();
+      }
+
+      function renderSearchGuide() {
+        const guideEl = document.getElementById("search-guide-bar");
+        if (!guideEl) return;
+
+        const copy = {
+          es: {
+            info: "Busca por nombre, latín (TA), pin (C1, N5, O2), ID hex (#000013), región o clínica/enfermería. Ejemplos:",
+            examples: ["Corazón", "C5–T1", "McBurney", "#000013"],
+            clear: "Limpiar"
+          },
+          en: {
+            info: "Searches name, Latin (TA), pin (C1, N5, O2), hex ID (#000013), region, or clinical/nursing notes. Examples:",
+            examples: ["Heart", "C5–T1", "McBurney", "#000013"],
+            clear: "Clear"
+          },
+          fr: {
+            info: "Recherche nom, latin (TA), repère (C1, N5, O2), ID hex (#000013), région ou clinique/soins. Exemples :",
+            examples: ["Cœur", "C5–T1", "McBurney", "#000013"],
+            clear: "Effacer"
+          }
+        }[state.lang];
+
+        const chipsHtml = copy.examples
+          .map(
+            (ex) =>
+              `<button type="button" class="mini-pill-btn search-example-chip" data-example="${ex}">${ex}</button>`
+          )
+          .join(" ");
+
+        guideEl.innerHTML = `
+          <div>${copy.info}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:0.28rem;margin-top:0.32rem;align-items:center;">
+            ${chipsHtml}
+            <button type="button" id="btn-clear-search" class="mini-pill-btn">${copy.clear}</button>
+          </div>
+        `;
+
+        guideEl.querySelectorAll(".search-example-chip").forEach((chip) => {
+          chip.addEventListener("click", () => {
+            const val = chip.dataset.example || "";
+            state.searchQuery = val;
+            const inputEl = document.getElementById("anatomy-search");
+            if (inputEl) inputEl.value = val;
+            renderSearchResults();
+          });
+        });
+
+        const clearBtn = document.getElementById("btn-clear-search");
+        if (clearBtn) {
+          clearBtn.addEventListener("click", () => {
+            state.searchQuery = "";
+            const inputEl = document.getElementById("anatomy-search");
+            if (inputEl) inputEl.value = "";
+            renderSearchResults();
+          });
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         RESIZE, PAN/ZOOM, TECLADO Y EVENTOS
+         ----------------------------------------------------------------------- */
+      function resizeCanvases() {
+        const rect = viewportContainer.getBoundingClientRect();
+        canvasWidth = Math.max(280, Math.floor(rect.width));
+        canvasHeight = Math.max(380, Math.floor(rect.height));
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        const all = [
+          gridCanvas,
+          interactionCanvas,
+          pickingCanvas,
+          ...LAYERS_CONFIG.map((c) => layerContexts[c.id].canvas)
+        ];
+        for (const c of all) {
+          c.width = Math.floor(canvasWidth * dpr);
+          c.height = Math.floor(canvasHeight * dpr);
+        }
+
+        renderGridCanvas();
+        renderAllLayersAndPickingBuffer();
+      }
+
+      function bindEvents() {
+        window.addEventListener("resize", resizeCanvases);
+
+        document.querySelectorAll(".lang-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.lang = btn.dataset.lang;
+            applyTranslations();
+          });
+        });
+
+        document.getElementById("btn-theme-toggle").addEventListener("click", () => {
+          state.theme = state.theme === "dark" ? "light" : "dark";
+          document.documentElement.setAttribute("data-theme", state.theme);
+          applyTranslations();
+          renderGridCanvas();
+          renderAllLayersAndPickingBuffer();
+        });
+
+        document.getElementById("btn-dissection-toolbar").addEventListener("click", () => {
+          toggleIsolation(state.selectedId);
+        });
+
+        document.getElementById("btn-toggle-pins").addEventListener("click", (ev) => {
+          state.pinsVisible = !state.pinsVisible;
+          ev.currentTarget.classList.toggle("active", state.pinsVisible);
+          applyTranslations();
+        });
+
+        document.getElementById("btn-quiz-toolbar").addEventListener("click", () => {
+          setActiveTab(state.activeTab === "quiz" ? "inspector" : "quiz");
+        });
+
+        document.getElementById("btn-reset-view").addEventListener("click", () => {
+          state.isolatedId = null;
+          resetCameraImmediateOrSmooth(true);
+          renderInspector();
+        });
+
+        document.getElementById("btn-hud-reset").addEventListener("click", () => {
+          state.isolatedId = null;
+          resetCameraImmediateOrSmooth(true);
+          renderInspector();
+        });
+
+        document.getElementById("btn-all-layers").addEventListener("click", () => {
+          for (const cfg of LAYERS_CONFIG) {
+            state.layers[cfg.id].visible = true;
+            state.layers[cfg.id].opacity = cfg.defaultOpacity;
+          }
+          renderLayerControls();
+          renderAllLayersAndPickingBuffer();
+        });
+
+        document.getElementById("btn-clear-dissection").addEventListener("click", () => {
+          state.isolatedId = null;
+          resetCameraImmediateOrSmooth(true);
+          renderAllLayersAndPickingBuffer();
+          renderInspector();
+        });
+
+        document.getElementById("anatomy-search").addEventListener("input", (e) => {
+          state.searchQuery = e.target.value;
+          renderSearchResults();
+        });
+
+        document.getElementById("tab-inspector").addEventListener("click", () => setActiveTab("inspector"));
+        document.getElementById("tab-quiz").addEventListener("click", () => setActiveTab("quiz"));
+
+        document.getElementById("btn-zoom-in").addEventListener("click", () => {
+          zoomAroundPoint(1.22, canvasWidth / 2, canvasHeight / 2);
+        });
+        document.getElementById("btn-zoom-out").addEventListener("click", () => {
+          zoomAroundPoint(0.82, canvasWidth / 2, canvasHeight / 2);
+        });
+        document.getElementById("btn-center-target").addEventListener("click", () => {
+          const item = ANATOMY_STRUCTURES.find((s) => s.id === state.selectedId);
+          if (!item) return;
+          const targetScale = Math.max(state.viewport.scale, Math.min(2.1, item.focus.scale));
+          setCameraTargetForStructure(item, targetScale);
+        });
+
+        // Flechas de teclado para desplazamiento suave y acotado del lienzo
+        window.addEventListener("keydown", (e) => {
+          if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+          cancelCameraAnimation();
+          const step = 28;
+          let nx = state.viewport.offsetX;
+          let ny = state.viewport.offsetY;
+          if (e.key === "ArrowLeft") nx += step;
+          else if (e.key === "ArrowRight") nx -= step;
+          else if (e.key === "ArrowUp") ny += step;
+          else if (e.key === "ArrowDown") ny -= step;
+          else return;
+
+          e.preventDefault();
+          const clamped = clampViewportOffsets(state.viewport.scale, nx, ny);
+          state.viewport.offsetX = clamped.x;
+          state.viewport.offsetY = clamped.y;
+          renderGridCanvas();
+          renderAllLayersAndPickingBuffer();
+        });
+
+        let isDragging = false;
+        let dragMoved = false;
+        let pointerDownTime = 0;
+        let lastX = 0;
+        let lastY = 0;
+
+        interactionCanvas.addEventListener("mousedown", (e) => {
+          if (e.button !== 0 && e.button !== 2) return;
+          cancelCameraAnimation();
+          isDragging = true;
+          dragMoved = false;
+          pointerDownTime = performance.now();
+          lastX = e.clientX;
+          lastY = e.clientY;
+          interactionCanvas.classList.add("grabbing");
+        });
+
+        window.addEventListener("mousemove", (e) => {
+          const rect = interactionCanvas.getBoundingClientRect();
+          const sx = e.clientX - rect.left;
+          const sy = e.clientY - rect.top;
+
+          if (sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height) {
+            const wp = screenToWorld(sx, sy);
+            hudCoordVal.textContent = `${Math.round(wp.x)}, ${Math.round(wp.y)}`;
+
+            if (!isDragging) {
+              const hit = pickStructureAtScreenPoint(sx, sy);
+              const nextHover = hit ? hit.id : null;
+              if (nextHover !== state.hoveredId) {
+                state.hoveredId = nextHover;
+                renderOverlayHighlightAndPins();
+              }
+              if (hit) {
+                hoverReadout.innerHTML = `<span class="hex-tag">${hit.colorId.toUpperCase()}</span> · <strong>${hit.name[state.lang]}</strong> <em>(${hit.latin})</em>`;
+              } else {
+                hoverReadout.textContent = I18N[state.lang].hoverPrompt;
+              }
+            }
+          }
+
+          if (isDragging) {
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+            const clamped = clampViewportOffsets(
+              state.viewport.scale,
+              state.viewport.offsetX + dx,
+              state.viewport.offsetY + dy
+            );
+            state.viewport.offsetX = clamped.x;
+            state.viewport.offsetY = clamped.y;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            renderGridCanvas();
+            renderAllLayersAndPickingBuffer();
+          }
+        });
+
+        window.addEventListener("mouseup", () => {
+          if (isDragging) {
+            isDragging = false;
+            interactionCanvas.classList.remove("grabbing");
+          }
+        });
+
+        interactionCanvas.addEventListener("click", (e) => {
+          // Ignora clics sintéticos tras un arrastre real o dentro de la ventana de doble clic
+          const elapsedSinceDown = performance.now() - pointerDownTime;
+          if (dragMoved || elapsedSinceDown > 650) return;
+          if (e.detail > 1) return;
+
+          const hit = pickStructureAtScreenPoint(e.offsetX, e.offsetY);
+          if (!hit) return;
+
+          if (state.activeTab === "quiz") {
+            evaluateQuizAnswer(hit.id);
+          } else {
+            state.selectedId = hit.id;
+            renderSearchResults();
+            renderAllLayersAndPickingBuffer();
+            renderInspector();
+          }
+        });
+
+        interactionCanvas.addEventListener("dblclick", (e) => {
+          e.preventDefault();
+          cancelCameraAnimation();
+          const hit = pickStructureAtScreenPoint(e.offsetX, e.offsetY);
+          if (hit) {
+            toggleIsolation(hit.id);
+          } else if (state.selectedId) {
+            const fallback = ANATOMY_STRUCTURES.find((s) => s.id === state.selectedId);
+            if (fallback) setCameraTargetForStructure(fallback, Math.max(state.viewport.scale, 1.8));
+          }
+        });
+
+        interactionCanvas.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          if (dragMoved) return;
+          cancelCameraAnimation();
+          const hit = pickStructureAtScreenPoint(e.offsetX, e.offsetY);
+          if (hit) toggleIsolation(hit.id);
+        });
+
+        interactionCanvas.addEventListener(
+          "wheel",
+          (e) => {
+            e.preventDefault();
+            cancelCameraAnimation();
+            const now = performance.now();
+            if (now - lastWheelTime < 12) return;
+            lastWheelTime = now;
+            const factor = e.deltaY < 0 ? 1.14 : 0.88;
+            zoomAroundPoint(factor, e.offsetX, e.offsetY);
+          },
+          { passive: false }
+        );
+
+        let touchLastX = 0;
+        let touchLastY = 0;
+        let touchPan = false;
+
+        interactionCanvas.addEventListener(
+          "touchstart",
+          (e) => {
+            if (e.touches.length === 1) {
+              cancelCameraAnimation();
+              touchLastX = e.touches[0].clientX;
+              touchLastY = e.touches[0].clientY;
+              touchPan = true;
+            }
+          },
+          { passive: true }
+        );
+
+        interactionCanvas.addEventListener(
+          "touchmove",
+          (e) => {
+            if (!touchPan || e.touches.length !== 1) return;
+            e.preventDefault();
+            const tx = e.touches[0].clientX;
+            const ty = e.touches[0].clientY;
+            const clamped = clampViewportOffsets(
+              state.viewport.scale,
+              state.viewport.offsetX + (tx - touchLastX),
+              state.viewport.offsetY + (ty - touchLastY)
+            );
+            state.viewport.offsetX = clamped.x;
+            state.viewport.offsetY = clamped.y;
+            touchLastX = tx;
+            touchLastY = ty;
+            renderGridCanvas();
+            renderAllLayersAndPickingBuffer();
+          },
+          { passive: false }
+        );
+
+        interactionCanvas.addEventListener("touchend", () => {
+          touchPan = false;
+        });
+      }
+
+      /* -----------------------------------------------------------------------
+         INICIALIZACIÓN
+         ----------------------------------------------------------------------- */
+      function bootAtlasApp() {
+        bindEvents();
+        applyTranslations();
+        resizeCanvases();
+        requestAnimationFrame(stepSmoothCamera);
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bootAtlasApp, { once: true });
+      } else {
+        bootAtlasApp();
+      }
+    })();
+  </script>
+</body>
 </html>
