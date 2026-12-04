@@ -43,7 +43,7 @@ describe("Human Anatomy Viewer repository integrity", () => {
     const htmlText = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
     const hexMatches = htmlText.match(/#0000[0-9a-f]{2}/gi) || [];
     const uniqueHex = new Set(hexMatches.map((h) => h.toLowerCase()));
-    assert.equal(uniqueHex.size, 36);
+    assert.strictEqual(uniqueHex.size, 37);
 
     const layerIds = [
       "integumentary",
