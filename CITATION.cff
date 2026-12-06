@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Si usas este software, cítalo como se indica a continuación."
+title: "Human Anatomy Viewer: atlas clínico de anatomía humana 2D trilingüe (ES/EN/FR)"
+type: software
+authors:
+  - family-names: "Sordo Martínez"
+    given-names: "Pedro"
+    email: "amurlaniakea@gmail.com"
+license: AGPL-3.0-or-later
+repository-code: "https://github.com/amurlaniakea/human-anatomy-viewer"
+url: "https://amurlaniakea.github.io/human-anatomy-viewer/"
+keywords:
+  - anatomy
+  - medical education
+  - nursing education
+  - Terminologia Anatomica

@@ -34,6 +34,24 @@ Visor educativo y clínico de anatomía humana en **2D Multi-Canvas** (*zero-dep
 - Tests nativos en Node.js: `node --test tests/*.test.js`
 - Despliegue estático en GitHub Pages mediante `.github/workflows/pages.yml`.
 
+### Ejecutar en local
+
+[#ejecutar-en-local](#ejecutar-en-local)
+
+La aplicación usa módulos ES (`js/app.js`), que los navegadores no cargan desde `file://`. Sirve la carpeta con cualquier servidor estático: `python3 -m http.server 8000` y abre `http://localhost:8000/`.
+
+### Estructura
+
+[#estructura](#estructura)
+
+`index.html` (marcado) · `css/styles.css` (estilos) · `js/app.js` (estado, cámara, interacción, inspector y quiz) · `js/data/` (capas y 36 estructuras con su contenido trilingüe) · `js/i18n.js` (interfaz ES/EN/FR) · `tests/` (integridad de datos, i18n y dibujo).
+
+### Cómo citar
+
+[#cómo-citar](#cómo-citar)
+
+Consulta `CITATION.cff` (GitHub muestra el botón «Cite this repository»). El DOI de Zenodo se añadirá al publicar la primera release.
+
 ---
 
 ## English (EN)
@@ -53,6 +71,15 @@ Educational and clinical **2D Multi-Canvas** human anatomy viewer (*zero-depende
 - *Standring, S. (Ed.)*. *Gray's Anatomy: The Anatomical Basis of Clinical Practice*. Elsevier. DOI: `10.1016/C2017-0-02321-2`
 - *Moore, K. L., Dalley, A. F., & Agur, A. M. R.* *Clinically Oriented Anatomy*. Wolters Kluwer. DOI: `10.1097/00004724-199911000-00039`
 
+
+### Run locally
+
+The app uses ES modules (`js/app.js`), which browsers will not load from `file://`. Serve the folder with any static server: `python3 -m http.server 8000`, then open `http://localhost:8000/`.
+
+### How to cite
+
+See `CITATION.cff` (GitHub shows a "Cite this repository" button). The Zenodo DOI will be added with the first release.
+
 ---
 
 ## Français (FR)
@@ -71,6 +98,14 @@ Visionneuse éducative et clinique d'anatomie humaine en **2D Multi-Canvas** (*z
 - *Federative International Programme on Anatomical Terminology (FIPAT)*. *Terminologia Anatomica (TA)*. [https://fipat.riebel.org/](https://fipat.riebel.org/)
 - *Standring, S. (Éd.)*. *Gray's Anatomy: The Anatomical Basis of Clinical Practice*. Elsevier. DOI : `10.1016/C2017-0-02321-2`
 - *Moore, K. L., Dalley, A. F., & Agur, A. M. R.* *Clinically Oriented Anatomy*. Wolters Kluwer. DOI : `10.1097/00004724-199911000-00039`
+
+### Exécution locale
+
+L'application utilise des modules ES (`js/app.js`) que les navigateurs ne chargent pas depuis `file://`. Servez le dossier avec un serveur statique : `python3 -m http.server 8000`, puis ouvrez `http://localhost:8000/`.
+
+### Comment citer
+
+Voir `CITATION.cff` (GitHub affiche le bouton « Cite this repository »). Le DOI Zenodo sera ajouté lors de la première release.
 
 ## 📧 Contacto
 

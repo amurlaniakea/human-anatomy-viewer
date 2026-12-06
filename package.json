@@ -1,0 +1,12 @@
+{
+  "name": "human-anatomy-viewer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Atlas clínico de anatomía humana 2D trilingüe (ES/EN/FR), sin dependencias.",
+  "license": "AGPL-3.0-or-later",
+  "author": "Pedro Sordo Martínez <amurlaniakea@gmail.com>",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
