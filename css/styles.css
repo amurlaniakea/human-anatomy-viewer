@@ -406,10 +406,6 @@ input[type="range"].layer-slider {
   cursor: grabbing;
 }
 
-#canvas-picking {
-  display: none;
-}
-
 .pins-overlay {
   position: absolute;
   inset: 0;
@@ -424,7 +420,6 @@ input[type="range"].layer-slider {
 
 .pin-marker {
   position: absolute;
-  transform: translate(-50%, -50%);
   pointer-events: auto;
   background: var(--bg-panel);
   color: var(--accent-amber);
@@ -435,12 +430,11 @@ input[type="range"].layer-slider {
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 0 10px rgba(251, 191, 36, 0.32);
-  transition: transform 0.14s ease, background-color 0.14s ease;
+  transition: background-color 0.14s ease;
   white-space: nowrap;
 }
 
 .pin-marker:hover {
-  transform: translate(-50%, -50%) scale(1.15);
   background: var(--accent-amber);
   color: #070d16;
 }

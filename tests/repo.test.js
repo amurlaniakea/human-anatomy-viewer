@@ -21,7 +21,7 @@ function walk(dir, exts, out = []) {
 describe("Estructura del repositorio", () => {
   it("contiene los ficheros obligatorios del estándar", () => {
     for (const f of ["README.md", "LICENSE", "index.html", "CITATION.cff", ".gitignore", ".nojekyll",
-      "css/styles.css", "js/app.js", ".github/workflows/ci.yml", ".github/workflows/pages.yml"]) {
+      "css/styles.css", "js/app.js", "js/render.js", "js/picking.js", "js/pins.js", "js/figure/index.js", "js/figure/geom.js", ".github/workflows/ci.yml", ".github/workflows/pages.yml"]) {
       assert.ok(fs.existsSync(path.join(ROOT, f)), `Falta ${f}`);
     }
   });

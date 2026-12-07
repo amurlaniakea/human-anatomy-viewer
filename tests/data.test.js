@@ -42,14 +42,6 @@ describe("Datos anatómicos", () => {
     }
   });
 
-  it("focus es numérico y razonable", () => {
-    for (const s of ANATOMY_STRUCTURES) {
-      const { x, y, scale } = s.focus;
-      for (const v of [x, y, scale]) assert.ok(Number.isFinite(v), `${s.id} focus no numérico`);
-      assert.ok(scale >= 0.5 && scale <= 4.5, `${s.id} scale fuera de rango`);
-    }
-  });
-
   it("I18N tiene exactamente las mismas claves en ES/EN/FR y ninguna vacía", () => {
     const base = Object.keys(I18N.es).sort();
     for (const g of LANGS) {

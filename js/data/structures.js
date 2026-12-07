@@ -13,7 +13,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000001",
     layer: "bone",
     pinCode: "O1",
-    focus: { x: 0, y: -188, scale: 2.3 },
     latin: "Cranium (Neurocranium et Viscerocranium)",
     name: {
       es: "Cráneo (Calvaria, Órbitas, Maxilar y Mandíbula)",
@@ -52,7 +51,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000002",
     layer: "bone",
     pinCode: "O2",
-    focus: { x: 0, y: -62, scale: 1.95 },
     latin: "Columna vertebralis et Cavea thoracis",
     name: {
       es: "Columna Vertebral (C–T–L) y Parrilla Costal",
@@ -91,7 +89,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000003",
     layer: "bone",
     pinCode: "O3",
-    focus: { x: -45, y: -112, scale: 2.1 },
     latin: "Cingulum pectorale (Clavicula et Scapula)",
     name: {
       es: "Cintura Escapular (Clavícula y Escápula)",
@@ -130,7 +127,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000004",
     layer: "bone",
     pinCode: "O4",
-    focus: { x: -82, y: -15, scale: 1.9 },
     latin: "Humerus, Radius et Ulna",
     name: {
       es: "Húmero, Radio y Ulna (Miembro Superior)",
@@ -169,7 +165,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000005",
     layer: "bone",
     pinCode: "O5",
-    focus: { x: 0, y: 86, scale: 2.0 },
     latin: "Cingulum pelvicum (Os coxae et Os sacrum)",
     name: {
       es: "Cintura Pélvica (Coxales, Sacro y Sínfisis Púbica)",
@@ -208,7 +203,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000006",
     layer: "bone",
     pinCode: "O6",
-    focus: { x: 42, y: 156, scale: 1.85 },
     latin: "Femur, Patella, Tibia et Fibula",
     name: {
       es: "Fémur, Rótula, Tibia y Fíbula (Miembro Inferior)",
@@ -249,7 +243,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000007",
     layer: "endocrine",
     pinCode: "E1",
-    focus: { x: 0, y: -132, scale: 2.3 },
     latin: "Glandula thyroidea et Hypophysis",
     name: {
       es: "Glándula Tiroides y Eje Hipotálamo-Hipofisario",
@@ -288,7 +281,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000008",
     layer: "endocrine",
     pinCode: "E2",
-    focus: { x: 0, y: -74, scale: 1.9 },
     latin: "Trachea et Pulmones (Dexter et Sinister)",
     name: {
       es: "Tráquea y Pulmones (Intercambio Gaseoso)",
@@ -327,7 +319,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000009",
     layer: "endocrine",
     pinCode: "E3",
-    focus: { x: -24, y: -14, scale: 2.1 },
     latin: "Hepar et Vesica biliaris",
     name: {
       es: "Hígado y Vesícula Biliar",
@@ -366,7 +357,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#00000a",
     layer: "endocrine",
     pinCode: "E4",
-    focus: { x: 18, y: 2, scale: 2.1 },
     latin: "Gaster et Pancreas",
     name: {
       es: "Estómago y Páncreas (Exocrino y Endocrino)",
@@ -405,7 +395,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#00000b",
     layer: "endocrine",
     pinCode: "E5",
-    focus: { x: 26, y: 26, scale: 2.0 },
     latin: "Renes et Glandulae suprarenales",
     name: {
       es: "Riñones y Glándulas Suprarrenales",
@@ -444,7 +433,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#00000c",
     layer: "endocrine",
     pinCode: "E6",
-    focus: { x: 0, y: 48, scale: 1.95 },
     latin: "Intestinum tenue et Intestinum crassum",
     name: {
       es: "Intestino Delgado, Colon y Vejiga Urinaria",
@@ -485,7 +473,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#00000d",
     layer: "nervous",
     pinCode: "N1",
-    focus: { x: 0, y: -186, scale: 2.3 },
     latin: "Encephalon (Cerebrum, Cerebellum et Truncus encephali)",
     name: {
       es: "Encéfalo (Hemisferios, Cerebelo y Tronco Encefálico)",
@@ -524,7 +511,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#00000e",
     layer: "nervous",
     pinCode: "N2",
-    focus: { x: 0, y: -35, scale: 1.9 },
     latin: "Medulla spinalis et Cauda equina",
     name: {
       es: "Médula Espinal y Cola de Caballo",
@@ -563,7 +549,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#00000f",
     layer: "nervous",
     pinCode: "N3",
-    focus: { x: -58, y: -98, scale: 2.15 },
     latin: "Plexus brachialis (C5–T1)",
     name: {
       es: "Plexo Braquial (Raíces C5–T1 y Troncos)",
@@ -602,7 +587,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000010",
     layer: "nervous",
     pinCode: "N4",
-    focus: { x: -84, y: -22, scale: 2.0 },
     latin: "Nervus medianus et Nervus radialis",
     name: {
       es: "Nervios Mediano y Radial",
@@ -641,7 +625,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000011",
     layer: "nervous",
     pinCode: "N5",
-    focus: { x: 24, y: 122, scale: 1.95 },
     latin: "Nervus ischiadicus (L4–S3)",
     name: {
       es: "Nervio Ciático (Nervio Isquiádico)",
@@ -680,7 +663,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000012",
     layer: "nervous",
     pinCode: "N6",
-    focus: { x: -36, y: 124, scale: 2.0 },
     latin: "Nervus femoralis (L2–L4)",
     name: {
       es: "Nervio Femoral y Ramo Safeno",
@@ -721,7 +703,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000013",
     layer: "cardiovascular",
     pinCode: "C1",
-    focus: { x: 10, y: -56, scale: 2.3 },
     latin: "Cor et Arteriae coronariae",
     name: {
       es: "Corazón (4 Cavidades) y Arterias Coronarias",
@@ -760,7 +741,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000014",
     layer: "cardiovascular",
     pinCode: "C2",
-    focus: { x: -4, y: -36, scale: 1.95 },
     latin: "Aorta (Arcus, Thoracica et Abdominalis)",
     name: {
       es: "Cayado Aórtico y Aorta Torácica / Abdominal",
@@ -799,7 +779,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000015",
     layer: "cardiovascular",
     pinCode: "C3",
-    focus: { x: -24, y: -135, scale: 2.15 },
     latin: "Arteriae carotides communes et subclaviae",
     name: {
       es: "Arterias Carótidas y Subclavias",
@@ -838,7 +817,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000016",
     layer: "cardiovascular",
     pinCode: "C4",
-    focus: { x: -78, y: -32, scale: 2.0 },
     latin: "Arteria brachialis et Arteria radialis",
     name: {
       es: "Arterias Braquial y Radial",
@@ -877,7 +855,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000017",
     layer: "cardiovascular",
     pinCode: "C5",
-    focus: { x: -12, y: -92, scale: 2.0 },
     latin: "Vena cava superior et Vena jugularis interna",
     name: {
       es: "Vena Cava Superior, Yugulares y Subclavias",
@@ -916,7 +893,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000018",
     layer: "cardiovascular",
     pinCode: "C6",
-    focus: { x: -34, y: 132, scale: 1.95 },
     latin: "Vasa femoralia et Vena saphena magna",
     name: {
       es: "Vasos Femorales y Vena Safena Magna",
@@ -957,7 +933,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000019",
     layer: "deep-muscle",
     pinCode: "MP1",
-    focus: { x: 64, y: -92, scale: 2.05 },
     latin: "Musculi rotatorii cuffi (Infraspinatus et Teres minor)",
     name: {
       es: "Manguito Rotador Profundo (Infraespinoso y Redondo Menor)",
@@ -996,7 +971,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#00001a",
     layer: "deep-muscle",
     pinCode: "MP2",
-    focus: { x: 16, y: 66, scale: 2.0 },
     latin: "Musculus iliopsoas (Psoas major et Iliacus)",
     name: {
       es: "Músculo Iliopsoas (Psoas Mayor e Ilíaco)",
@@ -1035,7 +1009,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#00001b",
     layer: "deep-muscle",
     pinCode: "MP3",
-    focus: { x: -86, y: 12, scale: 2.0 },
     latin: "Musculus pronator teres et Flexores profundi",
     name: {
       es: "Pronador Redondo y Flexores Profundos del Antebrazo",
@@ -1074,7 +1047,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#00001c",
     layer: "deep-muscle",
     pinCode: "MP4",
-    focus: { x: -42, y: 184, scale: 2.0 },
     latin: "Musculus tibialis anterior",
     name: {
       es: "Músculo Tibial Anterior (Compartimento Anterior Pierna)",
@@ -1115,7 +1087,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#00001d",
     layer: "superficial-muscle",
     pinCode: "MS1",
-    focus: { x: -74, y: -86, scale: 2.1 },
     latin: "Musculus deltoideus",
     name: {
       es: "Músculo Deltoides (Fibras Claviculares, Acromiales y Espinales)",
@@ -1154,7 +1125,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#00001e",
     layer: "superficial-muscle",
     pinCode: "MS2",
-    focus: { x: -34, y: -74, scale: 1.95 },
     latin: "Musculus pectoralis major et Musculus biceps brachii",
     name: {
       es: "Pectoral Mayor y Bíceps Braquial",
@@ -1193,7 +1163,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#00001f",
     layer: "superficial-muscle",
     pinCode: "MS3",
-    focus: { x: 0, y: 24, scale: 2.0 },
     latin: "Musculus rectus abdominis",
     name: {
       es: "Músculo Recto del Abdomen y Vaina de los Rectos",
@@ -1232,7 +1201,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000020",
     layer: "superficial-muscle",
     pinCode: "MS4",
-    focus: { x: -42, y: 146, scale: 1.95 },
     latin: "Musculus quadriceps femoris",
     name: {
       es: "Cuádriceps Femoral (Recto Femoral y Vastos)",
@@ -1271,7 +1239,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000021",
     layer: "superficial-muscle",
     pinCode: "MS5",
-    focus: { x: 42, y: 186, scale: 2.0 },
     latin: "Musculus gastrocnemius",
     name: {
       es: "Músculo Gastrocnemio (Cabezas Medial y Lateral)",
@@ -1312,7 +1279,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000022",
     layer: "integumentary",
     pinCode: "D1",
-    focus: { x: -72, y: -64, scale: 1.9 },
     latin: "Dermatomata cervicalia et thoracica superiora (C5–T2)",
     name: {
       es: "Dermatomas Cervicobraquiales y Torácicos Superiores (C5–T2)",
@@ -1351,7 +1317,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000023",
     layer: "integumentary",
     pinCode: "D2",
-    focus: { x: 0, y: 12, scale: 1.95 },
     latin: "Dermatomata thoracoabdominalia (T4–T12)",
     name: {
       es: "Dermatomas Toracoabdominales y Nivel Umbilical (T4–T12)",
@@ -1390,7 +1355,6 @@ export const ANATOMY_STRUCTURES = [
     colorId: "#000024",
     layer: "integumentary",
     pinCode: "D3",
-    focus: { x: -38, y: 158, scale: 1.9 },
     latin: "Dermatomata lumbosacralia (L1–S2)",
     name: {
       es: "Dermatomas Lumbosacros del Miembro Inferior (L1–S2)",

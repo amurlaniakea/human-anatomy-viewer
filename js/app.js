@@ -6,9 +6,15 @@
  * Punto de entrada: estado, DOM, cámara, interacción, inspector y quiz.
  */
 import { LAYERS_CONFIG } from "./data/layers.js";
-import { ANATOMY_STRUCTURES } from "./data/structures.js";
+import { ANATOMY_STRUCTURES as RAW_STRUCTURES } from "./data/structures.js";
 import { I18N } from "./i18n.js";
-import { drawStructureVector } from "./draw-legacy.js";
+import { structuresInView, viewsOf, primaryView, anchorOf, isBilateral, focusOf } from "./figure/index.js";
+import { drawBackdrop, drawStructure, drawHighlight } from "./render.js";
+import { pickAt } from "./picking.js";
+import { layoutPins } from "./pins.js";
+
+/** Estructuras con su encuadre de cámara, derivado de la geometría de la figura. */
+const ANATOMY_STRUCTURES = RAW_STRUCTURES.map((s) => ({ ...s, focus: focusOf(s.id) }));
 
 /* -----------------------------------------------------------------------
    ESTADO CENTRAL
@@ -20,6 +26,7 @@ const state = {
   selectedId: "c_heart_coronaries",
   hoveredId: null,
   isolatedId: null,
+  view: "front", // "front" | "back"
   pinsVisible: true,
   searchQuery: "",
   viewport: {
@@ -53,8 +60,6 @@ const state = {
 const viewportContainer = document.getElementById("viewport-container");
 const gridCanvas = document.getElementById("canvas-grid");
 const interactionCanvas = document.getElementById("canvas-interaction");
-const pickingCanvas = document.getElementById("canvas-picking");
-const pickingCtx = pickingCanvas.getContext("2d", { willReadFrequently: true });
 const pinsOverlay = document.getElementById("pins-overlay");
 
 const layerContexts = {};
@@ -71,8 +76,13 @@ const hoverReadout = document.getElementById("hover-readout");
 const inspectorBody = document.getElementById("inspector-body");
 const quizScoreBadge = document.getElementById("quiz-score-badge");
 
-const MIN_SCALE = 0.5;
-const MAX_SCALE = 4.5;
+/** Zoom absoluto mínimo/máximo, relativo al ajuste de la figura al lienzo. */
+const MIN_REL = 0.6;
+const MAX_REL = 7;
+let fitScale = 1;
+const minScale = () => fitScale * MIN_REL;
+const maxScale = () => fitScale * MAX_REL;
+const relScale = () => state.viewport.scale / fitScale;
 const WORLD_BOUND_X = 240;
 const WORLD_BOUND_Y = 260;
 
@@ -82,7 +92,7 @@ let dpr = 1;
 let lastWheelTime = 0;
 
 /* -----------------------------------------------------------------------
-   GEODÉSICAS DE REFERENCIA CON BRILLO NEÓN (shadowBlur) Y PAN/ZOOM
+   CÁMARA (PAN/ZOOM), SILUETA DE REFERENCIA Y REJILLA
    ----------------------------------------------------------------------- */
 function worldToScreen(wx, wy) {
   return {
@@ -128,41 +138,38 @@ function renderGridCanvas() {
     }
   }
 
-  // Geodésicas anatómicas (plano sagital medio, coronal y anillos) con glow
-  ctx.shadowColor = isDark ? "#38bdf8" : "#0284c7";
-  ctx.shadowBlur = isDark ? 14 : 7;
-  ctx.strokeStyle = isDark ? "rgba(56, 189, 248, 0.48)" : "rgba(2, 132, 199, 0.42)";
-  ctx.lineWidth = 1.3;
+  // Silueta corporal de referencia y eje sagital medio (sutil, sin brillo)
+  ctx.save();
+  ctx.translate(originX, originY);
+  ctx.scale(state.viewport.scale, state.viewport.scale);
+  drawBackdrop(ctx, isDark);
+  ctx.restore();
 
+  ctx.strokeStyle = isDark ? "rgba(56, 189, 248, 0.16)" : "rgba(2, 132, 199, 0.18)";
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 6]);
   ctx.beginPath();
   ctx.moveTo(originX, 0);
   ctx.lineTo(originX, canvasHeight);
   ctx.stroke();
-
-  ctx.shadowColor = isDark ? "#2dd4bf" : "#0d9488";
-  ctx.strokeStyle = isDark ? "rgba(45, 212, 191, 0.36)" : "rgba(13, 148, 136, 0.34)";
-  ctx.beginPath();
-  ctx.moveTo(0, originY);
-  ctx.lineTo(canvasWidth, originY);
-  ctx.stroke();
-
-  for (const r of [110, 210]) {
-    ctx.beginPath();
-    ctx.arc(originX, originY, r * state.viewport.scale, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  ctx.setLineDash([]);
 
   ctx.restore();
 }
 
-function renderAllLayersAndPickingBuffer() {
-  const isDark = state.theme === "dark";
+/** ¿Se puede seleccionar esta estructura ahora (capa visible, no atenuada por la disección)? */
+function isPickable(id) {
+  const item = ANATOMY_STRUCTURES.find((x) => x.id === id);
+  if (!item) return false;
+  const ls = state.layers[item.layer];
+  if (!ls.visible) return false;
+  const dim = state.isolatedId && state.isolatedId !== id ? 0.1 : 1;
+  return ls.opacity * dim > 0.08;
+}
 
-  pickingCtx.save();
-  pickingCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  pickingCtx.clearRect(0, 0, canvasWidth, canvasHeight);
-  pickingCtx.translate(canvasWidth / 2 + state.viewport.offsetX, canvasHeight / 2 + state.viewport.offsetY);
-  pickingCtx.scale(state.viewport.scale, state.viewport.scale);
+function renderLayers() {
+  const isDark = state.theme === "dark";
+  const inView = structuresInView(state.view);
 
   for (const cfg of LAYERS_CONFIG) {
     const entry = layerContexts[cfg.id];
@@ -172,6 +179,7 @@ function renderAllLayersAndPickingBuffer() {
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+    entry.canvas.style.opacity = layerState.visible ? String(layerState.opacity) : "0";
 
     if (!layerState.visible || layerState.opacity <= 0) {
       ctx.restore();
@@ -181,73 +189,110 @@ function renderAllLayersAndPickingBuffer() {
     ctx.translate(canvasWidth / 2 + state.viewport.offsetX, canvasHeight / 2 + state.viewport.offsetY);
     ctx.scale(state.viewport.scale, state.viewport.scale);
 
-    const itemsInLayer = ANATOMY_STRUCTURES.filter((s) => s.layer === cfg.id);
-    for (const item of itemsInLayer) {
-      let alpha = layerState.opacity;
-      if (state.isolatedId) {
-        alpha = state.isolatedId === item.id ? layerState.opacity : layerState.opacity * 0.10;
-      }
-      ctx.globalAlpha = Math.max(0.03, Math.min(1, alpha));
-      drawStructureVector(ctx, item.id, false, isDark);
-
-      if (alpha > 0.08) {
-        drawStructureVector(pickingCtx, item.id, true, isDark);
-      }
+    for (const f of inView) {
+      const item = ANATOMY_STRUCTURES.find((s) => s.id === f.id);
+      if (!item || item.layer !== cfg.id) continue;
+      const alpha = state.isolatedId && state.isolatedId !== item.id ? 0.1 : 1;
+      drawStructure(ctx, item.id, state.view, { dark: isDark, alpha });
     }
-
     ctx.restore();
   }
 
-  pickingCtx.restore();
   renderOverlayHighlightAndPins();
+}
+
+let pinLayout = null;
+let pinLayoutView = null;
+
+function getPinLayout() {
+  if (pinLayout && pinLayoutView === state.view) return pinLayout;
+  const items = structuresInView(state.view).map((f) => {
+    if (isBilateral(f.id, state.view)) {
+      const [ax, ay] = anchorOf(f.id, state.view, 1);
+      const [bx, by] = anchorOf(f.id, state.view, -1);
+      return { id: f.id, ax, ay, alt: { ax: bx, ay: by } };
+    }
+    const [ax, ay] = anchorOf(f.id, state.view);
+    return { id: f.id, ax, ay };
+  });
+  pinLayout = layoutPins(items);
+  pinLayoutView = state.view;
+  return pinLayout;
 }
 
 function renderOverlayHighlightAndPins() {
   const ctx = interactionCanvas.getContext("2d");
   const isDark = state.theme === "dark";
+  const layout = getPinLayout();
 
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-  ctx.translate(canvasWidth / 2 + state.viewport.offsetX, canvasHeight / 2 + state.viewport.offsetY);
-  ctx.scale(state.viewport.scale, state.viewport.scale);
 
   const highlightId = state.hoveredId || state.selectedId;
-  if (highlightId) {
-    ctx.save();
-    ctx.shadowColor = isDark ? "#2dd4bf" : "#0284c7";
-    ctx.shadowBlur = 16;
-    ctx.globalAlpha = 0.42;
-    drawStructureVector(ctx, highlightId, false, isDark);
-    ctx.restore();
+  const showPin = (id) => {
+    const it = ANATOMY_STRUCTURES.find((s) => s.id === id);
+    if (state.isolatedId && state.isolatedId !== id) return false; // en disección solo el pin aislado
+    if (!it || !state.layers[it.layer].visible || !layout.has(id)) return false;
+    // Con zoom, los rótulos que quedan fuera del lienzo se ocultan (y su línea guía)
+    const p = layout.get(id);
+    const l = worldToScreen(p.lx, p.ly);
+    return l.x > 24 && l.x < canvasWidth - 24 && l.y > 12 && l.y < canvasHeight - 12;
+  };
+
+  // Líneas guía de los pins (en pantalla; la de la estructura activa, resaltada)
+  if (state.pinsVisible) {
+    ctx.lineCap = "round";
+    for (const [id, p] of layout) {
+      if (!showPin(id)) continue;
+      const a = worldToScreen(p.ax, p.ay);
+      const l = worldToScreen(p.lx, p.ly);
+      const active = id === highlightId;
+      ctx.strokeStyle = active
+        ? (isDark ? "rgba(45, 212, 191, 0.95)" : "rgba(2, 132, 199, 0.95)")
+        : (isDark ? "rgba(251, 191, 36, 0.38)" : "rgba(180, 83, 9, 0.40)");
+      ctx.lineWidth = active ? 1.6 : 0.9;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(l.x, l.y);
+      ctx.stroke();
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, active ? 3.2 : 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
+  // Resalte de la estructura (mundo)
+  ctx.translate(canvasWidth / 2 + state.viewport.offsetX, canvasHeight / 2 + state.viewport.offsetY);
+  ctx.scale(state.viewport.scale, state.viewport.scale);
+  if (highlightId && viewsOf(highlightId).includes(state.view)) {
+    drawHighlight(ctx, highlightId, state.view, { dark: isDark, scale: state.viewport.scale });
+  }
   ctx.restore();
 
   pinsOverlay.classList.toggle("hidden-pins", !state.pinsVisible);
   const pinButtons = pinsOverlay.querySelectorAll(".pin-marker");
   pinButtons.forEach((btn) => {
     const id = btn.dataset.structureId;
-    const item = ANATOMY_STRUCTURES.find((s) => s.id === id);
-    if (!item) return;
-    const scr = worldToScreen(item.focus.x, item.focus.y);
+    const p = layout.get(id);
+    if (!p || !showPin(id)) {
+      btn.style.display = "none";
+      return;
+    }
+    btn.style.display = "";
+    const scr = worldToScreen(p.lx, p.ly);
     btn.style.left = `${scr.x}px`;
     btn.style.top = `${scr.y}px`;
+    btn.style.transform = p.side === "L" ? "translate(-100%, -50%)" : "translate(0, -50%)";
     const isQuizTarget = state.activeTab === "quiz" && state.quiz.targetId === id;
     const isSelected = state.selectedId === id;
-    btn.style.borderColor = isQuizTarget
-      ? "var(--accent-rose)"
-      : isSelected
-      ? "var(--accent-teal)"
-      : "var(--accent-amber)";
-    btn.style.color = isQuizTarget
-      ? "var(--accent-rose)"
-      : isSelected
-      ? "var(--accent-teal)"
-      : "var(--accent-amber)";
+    const color = isQuizTarget ? "var(--accent-rose)" : isSelected ? "var(--accent-teal)" : "var(--accent-amber)";
+    btn.style.borderColor = color;
+    btn.style.color = color;
   });
 
-  hudZoomVal.textContent = `${Math.round(state.viewport.scale * 100)}%`;
+  hudZoomVal.textContent = `${Math.round(relScale() * 100)}%`;
   const t = I18N[state.lang];
   hudModeVal.textContent = state.isolatedId ? t.modeDissection : t.modeExplore;
   const activeAnchorItem =
@@ -260,20 +305,37 @@ function renderOverlayHighlightAndPins() {
 }
 
 /* -----------------------------------------------------------------------
-   COLOR PICKING (0 ms), CAMARA DETERMINISTA Y MODO DISECCION
+   PICKING GEOMÉTRICO, CÁMARA DETERMINISTA Y MODO DISECCIÓN
    ----------------------------------------------------------------------- */
 function pickStructureAtScreenPoint(sx, sy) {
-  const px = Math.floor(sx * dpr);
-  const py = Math.floor(sy * dpr);
-  if (px < 0 || py < 0 || px >= pickingCanvas.width || py >= pickingCanvas.height) {
-    return null;
-  }
-  const rgba = pickingCtx.getImageData(px, py, 1, 1).data;
-  const hex = `#${[rgba[0], rgba[1], rgba[2]]
-    .map((v) => v.toString(16).padStart(2, "0"))
-    .join("")}`.toLowerCase();
-  if (hex === "#000000") return null;
-  return ANATOMY_STRUCTURES.find((s) => s.colorId.toLowerCase() === hex) || null;
+  const w = screenToWorld(sx, sy);
+  const id = pickAt(w.x, w.y, state.view, { tol: 4 / state.viewport.scale, filter: isPickable });
+  return id ? ANATOMY_STRUCTURES.find((s) => s.id === id) || null : null;
+}
+
+/** Cambia de vista (anterior/posterior) y refresca figura, pins y botón. */
+function setView(view) {
+  if (view === state.view) return;
+  state.view = view;
+  state.hoveredId = null;
+  if (state.isolatedId && !viewsOf(state.isolatedId).includes(view)) state.isolatedId = null;
+  renderPins();
+  applyViewButtonLabel();
+  renderGridCanvas();
+  renderLayers();
+  renderInspector();
+}
+
+/** Si la estructura no existe en la vista actual, cambia a la vista donde sí aparece. */
+function ensureViewFor(id) {
+  if (id && !viewsOf(id).includes(state.view)) setView(primaryView(id));
+}
+
+function applyViewButtonLabel() {
+  const t = I18N[state.lang];
+  const el = document.getElementById("i18n-view-btn");
+  if (el) el.textContent = state.view === "front" ? t.viewBtnFront : t.viewBtnBack;
+  document.getElementById("btn-view-toggle")?.classList.toggle("active", state.view === "back");
 }
 
 function clampViewportOffsets(scale, offsetX, offsetY) {
@@ -295,7 +357,7 @@ function cancelCameraAnimation() {
 
 function setCameraTargetForStructure(item, desiredScale) {
   const vp = state.viewport;
-  const clampedScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, desiredScale));
+  const clampedScale = Math.max(minScale(), Math.min(maxScale(), desiredScale * fitScale));
   // Centramos en el ancla anatómica del mundo (focusX, focusY) sin depender de píxeles del cursor
   const rawOffsetX = -item.focus.x * clampedScale;
   const rawOffsetY = -item.focus.y * clampedScale;
@@ -310,14 +372,14 @@ function resetCameraImmediateOrSmooth(smooth = true) {
   const vp = state.viewport;
   if (!smooth) {
     cancelCameraAnimation();
-    vp.scale = 1.0;
+    vp.scale = fitScale;
     vp.offsetX = 0;
     vp.offsetY = 0;
     renderGridCanvas();
-    renderAllLayersAndPickingBuffer();
+    renderLayers();
     return;
   }
-  vp.targetScale = 1.0;
+  vp.targetScale = fitScale;
   vp.targetOffsetX = 0;
   vp.targetOffsetY = 0;
 }
@@ -331,6 +393,7 @@ function toggleIsolation(structureId) {
     state.isolatedId = null;
     resetCameraImmediateOrSmooth(true);
   } else {
+    ensureViewFor(item.id);
     state.isolatedId = item.id;
     state.selectedId = item.id;
     state.layers[item.layer].visible = true;
@@ -342,7 +405,7 @@ function toggleIsolation(structureId) {
 
   renderSearchResults();
   renderLayerControls();
-  renderAllLayersAndPickingBuffer();
+  renderLayers();
   renderInspector();
 }
 
@@ -375,7 +438,7 @@ function stepSmoothCamera() {
 
   if (moved) {
     renderGridCanvas();
-    renderAllLayersAndPickingBuffer();
+    renderLayers();
   }
   requestAnimationFrame(stepSmoothCamera);
 }
@@ -383,7 +446,7 @@ function stepSmoothCamera() {
 function zoomAroundPoint(factor, sx, sy) {
   cancelCameraAnimation();
   const vp = state.viewport;
-  const nextScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, vp.scale * factor));
+  const nextScale = Math.max(minScale(), Math.min(maxScale(), vp.scale * factor));
   const actualFactor = nextScale / vp.scale;
   if (actualFactor === 1) return;
 
@@ -397,7 +460,7 @@ function zoomAroundPoint(factor, sx, sy) {
   vp.offsetX = clamped.x;
   vp.offsetY = clamped.y;
   renderGridCanvas();
-  renderAllLayersAndPickingBuffer();
+  renderLayers();
 }
 
 function normalizeSearchText(text) {
@@ -463,14 +526,16 @@ function renderSearchResults() {
     btn.addEventListener("click", () => {
       const id = btn.dataset.hitId;
       state.selectedId = id;
+      ensureViewFor(id);
       const found = ANATOMY_STRUCTURES.find((s) => s.id === id);
       if (found) {
         state.layers[found.layer].visible = true;
         if (state.layers[found.layer].opacity < 0.5) state.layers[found.layer].opacity = 0.9;
+        setCameraTargetForStructure(found, Math.max(relScale(), Math.min(2.6, found.focus.scale)));
       }
       renderSearchResults();
       renderLayerControls();
-      renderAllLayersAndPickingBuffer();
+      renderLayers();
       renderInspector();
     });
   });
@@ -497,7 +562,7 @@ function renderLayerControls() {
     cb.checked = lState.visible;
     cb.addEventListener("change", () => {
       lState.visible = cb.checked;
-      renderAllLayersAndPickingBuffer();
+      renderLayers();
     });
 
     const swatch = document.createElement("span");
@@ -523,7 +588,7 @@ function renderLayerControls() {
         state.layers[c.id].visible = c.id === cfg.id;
       }
       renderLayerControls();
-      renderAllLayersAndPickingBuffer();
+      renderLayers();
     });
 
     const pct = document.createElement("span");
@@ -545,7 +610,7 @@ function renderLayerControls() {
     slider.addEventListener("input", () => {
       lState.opacity = Number(slider.value) / 100;
       pct.textContent = `${slider.value}%`;
-      renderAllLayersAndPickingBuffer();
+      renderLayers();
     });
 
     row.appendChild(top);
@@ -556,7 +621,9 @@ function renderLayerControls() {
 
 function renderPins() {
   pinsOverlay.innerHTML = "";
+  const inView = new Set(structuresInView(state.view).map((f) => f.id));
   for (const item of ANATOMY_STRUCTURES) {
+    if (!inView.has(item.id)) continue;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "pin-marker";
@@ -570,9 +637,17 @@ function renderPins() {
       } else {
         state.selectedId = item.id;
         renderSearchResults();
-        renderAllLayersAndPickingBuffer();
+        renderLayers();
         renderInspector();
       }
+    });
+    btn.addEventListener("mouseenter", () => {
+      state.hoveredId = item.id;
+      renderOverlayHighlightAndPins();
+    });
+    btn.addEventListener("mouseleave", () => {
+      state.hoveredId = null;
+      renderOverlayHighlightAndPins();
     });
     pinsOverlay.appendChild(btn);
   }
@@ -598,6 +673,7 @@ function renderInspector() {
         <div class="anatomy-meta-row">
           <span class="badge">${item.pinCode} · ${item.colorId.toUpperCase()}</span>
           <span class="badge">${layerCfg ? layerCfg.label[state.lang] : item.layer}</span>
+          <span class="badge">${viewsOf(item.id).length === 2 ? t.viewBothShort : viewsOf(item.id)[0] === "front" ? t.viewFrontShort : t.viewBackShort}</span>
           <span class="badge">${item.region[state.lang]}</span>
         </div>
         <div class="field-block">
@@ -706,7 +782,8 @@ function evaluateQuizAnswer(chosenId) {
     state.quiz.streak = 0;
   }
   state.selectedId = state.quiz.targetId;
-  renderAllLayersAndPickingBuffer();
+  ensureViewFor(state.quiz.targetId);
+  renderLayers();
   renderInspector();
 }
 
@@ -716,6 +793,7 @@ function nextQuizQuestion() {
   state.quiz.targetId = nextItem.id;
   state.quiz.answeredId = null;
   state.quiz.isCorrect = null;
+  ensureViewFor(nextItem.id);
   renderOverlayHighlightAndPins();
   renderInspector();
 }
@@ -745,6 +823,7 @@ function applyTranslations() {
   setText("i18n-pins-btn", state.pinsVisible ? t.pinsOn : t.pinsOff);
   setText("i18n-quiz-btn", state.activeTab === "quiz" ? t.quizOn : t.quizOff);
   setText("i18n-reset-view", t.resetView);
+  applyViewButtonLabel();
   setText("i18n-layers-title", t.layersTitle);
   const searchInput = document.getElementById("anatomy-search");
   if (searchInput) searchInput.placeholder = t.searchPlaceholder;
@@ -840,7 +919,6 @@ function resizeCanvases() {
   const all = [
     gridCanvas,
     interactionCanvas,
-    pickingCanvas,
     ...LAYERS_CONFIG.map((c) => layerContexts[c.id].canvas)
   ];
   for (const c of all) {
@@ -848,8 +926,19 @@ function resizeCanvases() {
     c.height = Math.floor(canvasHeight * dpr);
   }
 
+  // Ajuste de la figura al lienzo; conserva el zoom relativo al redimensionar
+  const oldFit = fitScale;
+  fitScale = Math.max(0.4, Math.min((canvasHeight * 0.80) / 470, (canvasWidth * 0.96) / 290));
+  const vp = state.viewport;
+  if (!resizeCanvases.initialized) {
+    vp.scale = fitScale;
+    resizeCanvases.initialized = true;
+  } else {
+    vp.scale = (vp.scale / oldFit) * fitScale;
+    vp.targetScale = null;
+  }
   renderGridCanvas();
-  renderAllLayersAndPickingBuffer();
+  renderLayers();
 }
 
 function bindEvents() {
@@ -867,7 +956,7 @@ function bindEvents() {
     document.documentElement.setAttribute("data-theme", state.theme);
     applyTranslations();
     renderGridCanvas();
-    renderAllLayersAndPickingBuffer();
+    renderLayers();
   });
 
   document.getElementById("btn-dissection-toolbar").addEventListener("click", () => {
@@ -878,6 +967,10 @@ function bindEvents() {
     state.pinsVisible = !state.pinsVisible;
     ev.currentTarget.classList.toggle("active", state.pinsVisible);
     applyTranslations();
+  });
+
+  document.getElementById("btn-view-toggle").addEventListener("click", () => {
+    setView(state.view === "front" ? "back" : "front");
   });
 
   document.getElementById("btn-quiz-toolbar").addEventListener("click", () => {
@@ -902,13 +995,13 @@ function bindEvents() {
       state.layers[cfg.id].opacity = cfg.defaultOpacity;
     }
     renderLayerControls();
-    renderAllLayersAndPickingBuffer();
+    renderLayers();
   });
 
   document.getElementById("btn-clear-dissection").addEventListener("click", () => {
     state.isolatedId = null;
     resetCameraImmediateOrSmooth(true);
-    renderAllLayersAndPickingBuffer();
+    renderLayers();
     renderInspector();
   });
 
@@ -929,7 +1022,7 @@ function bindEvents() {
   document.getElementById("btn-center-target").addEventListener("click", () => {
     const item = ANATOMY_STRUCTURES.find((s) => s.id === state.selectedId);
     if (!item) return;
-    const targetScale = Math.max(state.viewport.scale, Math.min(2.1, item.focus.scale));
+    const targetScale = Math.max(relScale(), Math.min(2.6, item.focus.scale));
     setCameraTargetForStructure(item, targetScale);
   });
 
@@ -951,7 +1044,7 @@ function bindEvents() {
     state.viewport.offsetX = clamped.x;
     state.viewport.offsetY = clamped.y;
     renderGridCanvas();
-    renderAllLayersAndPickingBuffer();
+    renderLayers();
   });
 
   let isDragging = false;
@@ -1009,7 +1102,7 @@ function bindEvents() {
       lastX = e.clientX;
       lastY = e.clientY;
       renderGridCanvas();
-      renderAllLayersAndPickingBuffer();
+      renderLayers();
     }
   });
 
@@ -1034,7 +1127,7 @@ function bindEvents() {
     } else {
       state.selectedId = hit.id;
       renderSearchResults();
-      renderAllLayersAndPickingBuffer();
+      renderLayers();
       renderInspector();
     }
   });
@@ -1047,7 +1140,7 @@ function bindEvents() {
       toggleIsolation(hit.id);
     } else if (state.selectedId) {
       const fallback = ANATOMY_STRUCTURES.find((s) => s.id === state.selectedId);
-      if (fallback) setCameraTargetForStructure(fallback, Math.max(state.viewport.scale, 1.8));
+      if (fallback) setCameraTargetForStructure(fallback, Math.max(relScale(), 1.8));
     }
   });
 
@@ -1107,7 +1200,7 @@ function bindEvents() {
       touchLastX = tx;
       touchLastY = ty;
       renderGridCanvas();
-      renderAllLayersAndPickingBuffer();
+      renderLayers();
     },
     { passive: false }
   );
